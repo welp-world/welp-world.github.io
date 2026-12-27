@@ -230,7 +230,10 @@
     :root[data-theme="metal"] .lang-btn { border-color: rgba(0, 0, 0, 0.28); }
     :root[data-theme="contrast"] .lang-btn { border-width: 2px; color: var(--link); }
     .lang-btn:hover { filter: none; }
-    .icon-btn:focus-visible, .tile:focus-visible, .lesson:focus-visible,
+    :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+    .tile:focus-visible { outline: none; }
+    .tile:focus-visible .art { outline: 3px solid var(--link); outline-offset: 2px; }
+    .icon-btn:focus-visible, .lesson:focus-visible,
     .cal-nav button:focus-visible, .theme-card:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
     .icon-btn svg { width: 22px; height: 22px; }
     .tm-mini { display: none; position: relative; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.28); background: none; color: var(--head-text); font: inherit; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; place-items: center; -webkit-tap-highlight-color: transparent; }
@@ -822,6 +825,7 @@
     .dz-win textarea { align-self: stretch; display: block; resize: none; color: inherit; background: none; outline: none; }
     .dz-view { pointer-events: none; white-space: pre-wrap; }
     .dz-checked textarea { color: transparent; }
+    .dz-checked textarea::placeholder { color: transparent; }
     .dz-view mark { background: none; color: var(--link); font-weight: 700; }
     .dz-view u { text-decoration: underline 3px #ef4444; text-underline-offset: 4px; }
     .dz-thumb { width: 26px; height: 26px; color: var(--link); vertical-align: -5px; }
@@ -1390,7 +1394,8 @@
     document.getElementById('nv-prev').addEventListener('click', () => goSection(-1));
     document.getElementById('nv-next').addEventListener('click', () => goSection(1));
     document.getElementById('nv-menu').addEventListener('click', goBack);
-    const ZONE_SKIP = 'button, a, input, textarea, select, .w, .has-audio';
+    const ZONE_SKIP = 'button, a, input, textarea, select, .w, .has-audio, .dz-win';
+    const zoneSkip = e => e.composedPath().some(n => n.matches && n.matches(ZONE_SKIP));
     contentTitle.addEventListener('click', () => {
       const f = contentTitle.dataset.a;
       if (!f) return;
@@ -1400,11 +1405,11 @@
     });
     let lastZone = { t: 0, x: 0, y: 0 };
     stageEl.addEventListener('mousedown', e => {
-      if (e.detail > 1 && !e.target.closest('input, textarea, select') && (viewContent.hidden || !e.target.closest(ZONE_SKIP))) e.preventDefault();
+      if (e.detail > 1 && !e.target.closest('input, textarea, select') && (viewContent.hidden || !zoneSkip(e))) e.preventDefault();
     });
     stageEl.addEventListener('click', e => {
       if (viewContent.hidden) return;
-      if (e.target.closest(ZONE_SKIP)) { lastZone.t = 0; return; }
+      if (zoneSkip(e)) { lastZone.t = 0; return; }
       const now = Date.now();
       const dbl = now - lastZone.t < 400 && Math.abs(e.clientX - lastZone.x) < 40 && Math.abs(e.clientY - lastZone.y) < 40;
       lastZone = dbl ? { t: 0, x: 0, y: 0 } : { t: now, x: e.clientX, y: e.clientY };

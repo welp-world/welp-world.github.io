@@ -12,7 +12,7 @@
   try {
     const v = JSON.parse(localStorage.getItem('welp-dict'));
     if (v && Array.isArray(v.pos)) cfg.pos = v.pos;
-    if (v) { cfg.more = v.more; cfg.flip = v.flip === true; if (Array.isArray(v.rows)) cfg.rows = v.rows; cfg.repeat = Math.min(2, Number(v.repeat) || 0); cfg.gap = Math.min(15, Math.max(1, Number(v.gap) || 1)); if (typeof v.open === 'string') cfg.open = v.open; }
+    if (v) { cfg.more = v.more; cfg.flip = v.flip === true; if (Array.isArray(v.rows)) cfg.rows = v.rows; cfg.repeat = Math.min(3, Number(v.repeat) || 0); cfg.gap = Math.min(15, Math.max(1, Number(v.gap) || 1)); if (typeof v.open === 'string') cfg.open = v.open; }
   } catch (e) {}
   const save = () => { try { localStorage.setItem('welp-dict', JSON.stringify(cfg)); } catch (e) {} };
   let root = null, lang = 'en';
@@ -395,10 +395,10 @@
     const next = btn('dz-btn', icon('next'), () => jump(lesson, index + 1));
     prev.disabled = index === 0;
     next.disabled = last;
-    const repeat = btn('dz-btn', '', () => { cfg.repeat = ((cfg.repeat || 0) + 1) % 3; save(); slots.forEach(p => { if (p) p.paint(); }); });
+    const repeat = btn('dz-btn', '', () => { cfg.repeat = ((cfg.repeat || 0) + 1) % 4; save(); slots.forEach(p => { if (p) p.paint(); }); });
     me.paint = () => {
       repeat.innerHTML = icon('repeat', !cfg.repeat);
-      if (cfg.repeat) repeat.firstChild.insertAdjacentHTML('beforeend', `<text x="12" y="12" dy=".36em">${cfg.repeat + 1}</text>`);
+      if (cfg.repeat) repeat.firstChild.insertAdjacentHTML('beforeend', `<text x="12" y="12" dy=".36em">${cfg.repeat}</text>`);
       if (cfg.repeat) repeat.appendChild(el('span', 'dz-gap', String(cfg.gap || 1)));
       else halt();
       repeat.setAttribute('aria-pressed', String(!!cfg.repeat));
