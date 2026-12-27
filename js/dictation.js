@@ -3,7 +3,7 @@
     play: '<path class="f" d="M8 5l12 7-12 7z"/>', pause: '<path class="f" d="M7 5h4v14H7zM13 5h4v14h-4z"/>',
     prev: '<path d="M6 5v14"/><path class="f" d="M19 5v14l-10-7z"/>', next: '<path d="M18 5v14"/><path class="f" d="M5 5v14l10-7z"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
-    eraser: '<path d="m7 21-4.3-4.3a2 2 0 0 1 0-2.8l9.9-9.9a2 2 0 0 1 2.8 0l5.3 5.3a2 2 0 0 1 0 2.8L13 20M22 21H7M5 11l9 9"/>',
+    reset: '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 3.5V8h4.5"/>',
     check: '<path d="M4 12.5l5 5L20 6.5"/>',
     hint: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.500-2.2 1.500-3.500A6 6 0 0 0 6 8c0 1 .2 2.2 1.500 3.500.7.7 1.3 1.500 1.500 2.500M9 18h6M10 22h4"/>',
     repeat: '<path d="M4.2 9.5A8.3 8.3 0 0 1 18.5 6.2M19.8 14.5A8.3 8.3 0 0 1 5.5 17.8M19 2.5v4h-4M5 21.5v-4h4"/>'
@@ -12,12 +12,11 @@
   try {
     const v = JSON.parse(localStorage.getItem('welp-dict'));
     if (v && Array.isArray(v.pos)) cfg.pos = v.pos;
-    if (v) { cfg.more = v.more; cfg.flip = v.flip === true; if (Array.isArray(v.rows)) cfg.rows = v.rows; cfg.repeat = Math.min(3, Number(v.repeat) || 0); cfg.gap = Math.min(15, Math.max(1, Number(v.gap) || 1)); if (typeof v.open === 'string') cfg.open = v.open; }
+    if (v) { cfg.more = v.more; cfg.flip = v.flip === true; if (Array.isArray(v.rows)) cfg.rows = v.rows; cfg.repeat = Math.min(2, Number(v.repeat) || 0); cfg.gap = Math.min(15, Math.max(1, Number(v.gap) || 1)); if (typeof v.open === 'string') cfg.open = v.open; }
   } catch (e) {}
   const save = () => { try { localStorage.setItem('welp-dict', JSON.stringify(cfg)); } catch (e) {} };
   let root = null, lang = 'en';
   const slots = [];
-  const DRAG = 'text/welp-dict';
   const GRIP = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="1.7"/><circle cx="15" cy="5" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="19" r="1.7"/><circle cx="15" cy="19" r="1.7"/></svg>';
 
   const side = document.createElement('div'); side.className = 'dz-side';
@@ -86,16 +85,14 @@
       head.textContent = `${n + 1}. ${s(key, name)}`;
       head.setAttribute('aria-expanded', String(open === key));
       if (key !== 'dictWords') {
-        head.draggable = true;
-        head.addEventListener('dragstart', e => e.dataTransfer.setData(DRAG, 'dir-' + key));
+        draggable(head, 'dir-' + key);
       }
       side.appendChild(head);
       if (open !== key) return;
       window.WELP_DICT.filter(x => x.folder === key).forEach((x, k) => {
         if (level && x.level && x.level !== level) return;
         const b = btn('dz-item', '', () => swap(root.firstChild, 0, x, 0));
-        b.draggable = true;
-        b.addEventListener('dragstart', e => e.dataTransfer.setData(DRAG, x.id));
+        draggable(b, x.id);
         b.appendChild(el('span', '', `${n + 1}.${k + 1} ${x.title}`));
         if (x.level) b.appendChild(el('span', 'dz-lv', x.level));
         if (x === current) b.setAttribute('aria-current', 'true');
@@ -151,16 +148,40 @@
     return fresh;
   }
 
-  function droppable(box, done) {
-    box.addEventListener('dragover', e => {
-      if (!e.dataTransfer.types.includes(DRAG)) return;
-      e.preventDefault();
-    });
-    box.addEventListener('drop', e => {
-      const to = find(e.dataTransfer.getData(DRAG));
-      if (!to) return;
-      e.preventDefault();
-      done(to);
+  function draggable(node, id) {
+    node.classList.add('dz-drag');
+    let moved = false;
+    node.addEventListener('click', e => { if (moved) e.stopImmediatePropagation(); moved = false; }, true);
+    node.addEventListener('pointerdown', e => {
+      moved = false;
+      if (e.button > 0) return;
+      let ghost = null;
+      const follow = ev => {
+        if (!ghost) {
+          if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 8) return;
+          moved = true;
+          ghost = el('div', 'dz dz-side dz-ghost');
+          ghost.style.width = node.offsetWidth + 'px';
+          ghost.appendChild(node.cloneNode(true));
+          document.body.appendChild(ghost);
+          document.body.classList.add('dnd');
+        }
+        ghost.style.transform = `translate(${ev.clientX - ghost.offsetWidth / 2}px, ${ev.clientY - ghost.offsetHeight / 2}px)`;
+      };
+      const end = ev => {
+        window.removeEventListener('pointermove', follow);
+        window.removeEventListener('pointerup', end);
+        window.removeEventListener('pointercancel', end);
+        if (!ghost) return;
+        ghost.remove();
+        document.body.classList.remove('dnd');
+        const hit = ev.type === 'pointerup' && document.elementFromPoint(ev.clientX, ev.clientY);
+        const box = hit && hit.closest('.dz-win, .dz-add'), to = find(id);
+        if (box && box.dzDrop && to) box.dzDrop(to);
+      };
+      window.addEventListener('pointermove', follow);
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
     });
   }
 
@@ -252,7 +273,7 @@
     };
     const b = btn('dz-add' + cls, '', () => fill(true));
     tag(b, key === 'big' ? 'row' : 'half', key);
-    droppable(b, to => fill([to.id, 0]));
+    b.dzDrop = to => fill([to.id, 0]);
     return b;
   }
 
@@ -294,7 +315,7 @@
     const head = el('div', 'dz-head');
     const grip = el('span', 'dz-grip');
     grip.innerHTML = GRIP;
-    grip.addEventListener('pointerdown', e => carry(e, win));
+    head.addEventListener('pointerdown', e => { if (!e.target.closest('.dz-x')) carry(e, win); });
     head.append(grip, el('span', 'dz-name', lesson.empty ? '' : lesson.whole ? `${folder + 1}. ${lesson.title}` : `${folder + 1}.${place + 1} ${lesson.title}`));
     if (slot) head.append(btn('dz-x', icon('close'), () => close(slot, win)));
     edit.append(input, view); box.append(head, edit, note); win.appendChild(box);
@@ -332,7 +353,7 @@
     const count = lesson.parts.length, last = index === count - 1;
     const jump = (to, n) => swap(win, slot, to, n).querySelector('.dz-play').click();
     win.addEventListener('click', e => { if (!e.target.closest('.dz-x')) input.focus({ preventScroll: true }); });
-    droppable(win, to => swap(win, slot, to, 0));
+    win.dzDrop = to => swap(win, slot, to, 0);
 
     const bar = el('div', 'dz-bar'), line = el('div', 'dz-line'), seek = el('input', 'dz-seek');
     const now = el('span', '', clock(0)), total = el('span', '', clock(0));
@@ -374,10 +395,10 @@
     const next = btn('dz-btn', icon('next'), () => jump(lesson, index + 1));
     prev.disabled = index === 0;
     next.disabled = last;
-    const repeat = btn('dz-btn', '', () => { cfg.repeat = ((cfg.repeat || 0) + 1) % 4; save(); slots.forEach(p => { if (p) p.paint(); }); });
+    const repeat = btn('dz-btn', '', () => { cfg.repeat = ((cfg.repeat || 0) + 1) % 3; save(); slots.forEach(p => { if (p) p.paint(); }); });
     me.paint = () => {
       repeat.innerHTML = icon('repeat', !cfg.repeat);
-      if (cfg.repeat > 1) repeat.firstChild.insertAdjacentHTML('beforeend', `<text x="12" y="15.3">${cfg.repeat - 1}</text>`);
+      if (cfg.repeat) repeat.firstChild.insertAdjacentHTML('beforeend', `<text x="12" y="12" dy=".36em">${cfg.repeat + 1}</text>`);
       if (cfg.repeat) repeat.appendChild(el('span', 'dz-gap', String(cfg.gap || 1)));
       else halt();
       repeat.setAttribute('aria-pressed', String(!!cfg.repeat));
@@ -401,7 +422,7 @@
     };
     const reset = () => { clear(); input.value = ''; done = 0; halt(); a.pause(); a.currentTime = 0; draw(); input.focus(); };
     const lead = el('div', 'dz-lead'), keys = el('div', 'dz-btns'), tail = el('div', 'dz-btns');
-    keys.append(btn('dz-btn', icon('eraser'), reset), prev);
+    keys.append(btn('dz-btn', icon('reset'), reset), prev);
     lead.append(el('div', 'dz-count', lesson.empty ? '0 / 0' : `${index + 1} / ${count}${lesson.level ? ' · ' + lesson.level : ''}`), keys);
     tail.append(next, repeat, btn('dz-btn', icon('hint'), hint), btn('dz-btn', icon('check'), check));
     const row = el('div', 'dz-row'); row.append(lead, playBtn, tail);
