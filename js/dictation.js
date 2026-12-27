@@ -12,10 +12,10 @@
   try {
     const v = JSON.parse(localStorage.getItem('welp-dict'));
     if (v && Array.isArray(v.pos)) cfg.pos = v.pos;
-    if (v) { cfg.more = v.more; cfg.flip = v.flip === true; if (Array.isArray(v.rows)) cfg.rows = v.rows; cfg.repeat = Math.min(3, Number(v.repeat) || 0); cfg.gap = Math.min(15, Math.max(1, Number(v.gap) || 1)); if (typeof v.open === 'string') cfg.open = v.open; }
+    if (v) { cfg.more = v.more; cfg.flip = v.flip === true; if (Array.isArray(v.rows)) cfg.rows = v.rows; cfg.set = v.set; if (typeof v.open === 'string') cfg.open = v.open; }
   } catch (e) {}
   const save = () => { try { localStorage.setItem('welp-dict', JSON.stringify(cfg)); } catch (e) {} };
-  let root = null, lang = 'en';
+  let root = null, lang = 'en', touch = false;
   const slots = [];
   const GRIP = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="1.7"/><circle cx="15" cy="5" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="19" r="1.7"/><circle cx="15" cy="19" r="1.7"/></svg>';
 
@@ -272,7 +272,7 @@
       arrange();
     };
     const b = btn('dz-add' + cls, '', () => fill(true));
-    tag(b, key === 'big' ? 'row' : 'half', key);
+    if (key !== 'big') tag(b, 'half', key);
     b.dzDrop = to => fill([to.id, 0]);
     return b;
   }
@@ -284,7 +284,7 @@
       const row = tag(el('div', 'dz-pair'), 'row', 'pair');
       row.append(m.l ? tag(pane(...saved('l'), 1), 'half', 'l') : adder('l', ''), m.r ? tag(pane(...saved('r'), 2), 'half', 'r') : adder('r', ''));
       box.append(row);
-      if (!m.l && !m.r) box.append(adder('big', ' dz-add-big'));
+      if (!m.l && !m.r) row.append(adder('big', ' dz-add-big'));
     }
     return box;
   }
@@ -292,7 +292,7 @@
   function close(slot, win) {
     drop(slot);
     const m = more(), key = keyOf(slot);
-    m[key] = false; save();
+    m[key] = false; if (cfg.set) delete cfg.set[key]; save();
     if (m.l || m.r) win.replaceWith(adder(key, ''));
     else win.closest('.dz-zone').replaceWith(zone());
     arrange();
@@ -346,13 +346,17 @@
       });
     };
 
+    const key = slot ? keyOf(slot) : 'main', sets = cfg.set || (cfg.set = {}), was = sets[key] || {};
+    const opt = sets[key] = { repeat: Math.min(3, Number(was.repeat) || 0), gap: Math.min(15, Math.max(1, Number(was.gap) || 1)) };
     const a = new Audio(), me = slots[slot] = { a, frame: 0 };
     a.preload = 'metadata';
     if (src) a.src = src;
 
     const count = lesson.parts.length, last = index === count - 1;
     const jump = (to, n) => swap(win, slot, to, n).querySelector('.dz-play').click();
-    win.addEventListener('click', e => { if (!e.target.closest('.dz-x')) input.focus({ preventScroll: true }); });
+    win.addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; }, true);
+    win.addEventListener('mousedown', e => { if (document.activeElement === input && e.target.closest('button')) e.preventDefault(); });
+    win.addEventListener('click', e => { if (!touch && !e.target.closest('.dz-x')) input.focus({ preventScroll: true }); });
     win.dzDrop = to => swap(win, slot, to, 0);
 
     const bar = el('div', 'dz-bar'), line = el('div', 'dz-line'), seek = el('input', 'dz-seek');
@@ -384,10 +388,10 @@
     a.onpause = () => { playBtn.innerHTML = icon('play'); draw(); };
     a.ontimeupdate = draw;
     a.onended = () => {
-      if (done >= (cfg.repeat || 0)) { done = 0; return; }
+      if (done >= opt.repeat) { done = 0; return; }
       done++;
       playBtn.innerHTML = icon('pause');
-      wait = setTimeout(() => { wait = 0; play(); }, (cfg.gap || 1) * 1000);
+      wait = setTimeout(() => { wait = 0; play(); }, opt.gap * 1000);
     };
     seek.addEventListener('input', () => { halt(); if (a.duration) { a.currentTime = seek.value * a.duration; draw(); } });
 
@@ -395,32 +399,32 @@
     const next = btn('dz-btn', icon('next'), () => jump(lesson, index + 1));
     prev.disabled = index === 0;
     next.disabled = last;
-    const repeat = btn('dz-btn', '', () => { cfg.repeat = ((cfg.repeat || 0) + 1) % 4; save(); slots.forEach(p => { if (p) p.paint(); }); });
-    me.paint = () => {
-      repeat.innerHTML = icon('repeat', !cfg.repeat);
-      if (cfg.repeat) repeat.firstChild.insertAdjacentHTML('beforeend', `<text x="12" y="12" dy=".36em">${cfg.repeat}</text>`);
-      if (cfg.repeat) repeat.appendChild(el('span', 'dz-gap', String(cfg.gap || 1)));
+    const repeat = btn('dz-btn', '', () => { opt.repeat = (opt.repeat + 1) % 4; save(); paint(); });
+    const paint = () => {
+      repeat.innerHTML = icon('repeat', !opt.repeat);
+      if (opt.repeat) repeat.firstChild.insertAdjacentHTML('beforeend', `<text x="12" y="12" dy=".36em">${opt.repeat}</text>`);
+      if (opt.repeat) repeat.appendChild(el('span', 'dz-gap', String(opt.gap)));
       else halt();
-      repeat.setAttribute('aria-pressed', String(!!cfg.repeat));
+      repeat.setAttribute('aria-pressed', String(!!opt.repeat));
     };
-    me.paint();
+    paint();
     repeat.classList.add('dz-repeat');
     const setGap = value => {
       const gap = Math.min(15, Math.max(1, value));
-      if (gap === cfg.gap) return;
-      cfg.gap = gap; save(); slots.forEach(p => { if (p) p.paint(); });
+      if (gap === opt.gap) return;
+      opt.gap = gap; save(); paint();
     };
     repeat.addEventListener('wheel', e => {
-      if (!cfg.repeat || !e.deltaY) return;
+      if (!opt.repeat || !e.deltaY) return;
       e.preventDefault();
-      setGap((cfg.gap || 1) + (e.deltaY < 0 ? 1 : -1));
+      setGap(opt.gap + (e.deltaY < 0 ? 1 : -1));
     }, { passive: false });
     let slid = false;
     repeat.addEventListener('click', e => { if (slid) e.stopImmediatePropagation(); slid = false; }, true);
     repeat.addEventListener('pointerdown', e => {
       slid = false;
-      if (!cfg.repeat || e.button > 0) return;
-      const from = cfg.gap || 1;
+      if (!opt.repeat || e.button > 0) return;
+      const from = opt.gap;
       const follow = ev => {
         const steps = Math.trunc((ev.clientX - e.clientX) / 10);
         if (steps) slid = true;
@@ -442,9 +446,9 @@
       while (n < target.length && typed[n] !== undefined && norm(typed[n]) === norm(target[n])) n++;
       clear();
       input.value = target.slice(0, n + 1).join(' ') + (n + 1 < target.length ? ' ' : '');
-      input.focus();
+      if (!touch) input.focus();
     };
-    const reset = () => { clear(); input.value = ''; done = 0; halt(); a.pause(); a.currentTime = 0; draw(); input.focus(); };
+    const reset = () => { clear(); input.value = ''; done = 0; halt(); a.pause(); a.currentTime = 0; draw(); if (!touch) input.focus(); };
     const lead = el('div', 'dz-lead'), keys = el('div', 'dz-btns'), tail = el('div', 'dz-btns');
     keys.append(btn('dz-btn', icon('reset'), reset), prev);
     lead.append(el('div', 'dz-count', lesson.empty ? '0 / 0' : `${index + 1} / ${count}${lesson.level ? ' · ' + lesson.level : ''}`), keys);

@@ -214,7 +214,7 @@
       color: var(--head-text);
       border-bottom: 1px solid var(--card-border);
     }
-    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+    .brand { display: flex; align-items: center; gap: 10px; }
     .brand b { font-weight: 800; font-size: 22px; letter-spacing: 0.04em; }
     .brand b span { color: var(--bang); display: inline-block; transform: rotate(8deg); }
     .tools { display: flex; gap: 10px; position: relative; }
@@ -235,6 +235,7 @@
     .tile:focus-visible .art { outline: 3px solid var(--link); outline-offset: 2px; }
     .icon-btn:focus-visible, .lesson:focus-visible,
     .cal-nav button:focus-visible, .theme-card:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+    .lessons .lesson:focus-visible, .lessons .sub:focus-visible, .nb-arr:focus-visible, .dz-side .dz-lesson:focus-visible, .dz-side .dz-item:focus-visible { outline-offset: -3px; }
     .icon-btn svg { width: 22px; height: 22px; }
     .tm-mini { display: none; position: relative; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.28); background: none; color: var(--head-text); font: inherit; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; place-items: center; -webkit-tap-highlight-color: transparent; }
     body.tablet-mode .tm-mini { display: grid; }
@@ -448,8 +449,8 @@
     .note:focus { outline: none; }
     .note, .checklist { scrollbar-width: none; }
     .note::-webkit-scrollbar, .checklist::-webkit-scrollbar { display: none; }
-    .nb-arr { position: absolute; left: 50%; z-index: 3; transform: translateX(-50%); display: grid; place-items: center; width: 40px; height: 18px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .15s, color .15s; }
-    .nb-arr.on { opacity: .8; pointer-events: auto; }
+    .nb-arr { position: absolute; left: 50%; z-index: 3; transform: translateX(-50%); display: grid; place-items: center; width: 40px; height: 18px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, color .15s, visibility .15s; }
+    .nb-arr.on { opacity: .8; visibility: visible; pointer-events: auto; }
     .nb-arr.on:hover { opacity: 1; color: var(--link); background: color-mix(in srgb, var(--mark) 16%, transparent); }
     .nb-arr.up { top: 2px; }
     .nb-arr.down { bottom: 2px; }
@@ -597,6 +598,8 @@
     .lt-bar.open .lt-filter { visibility: hidden; transition: visibility 0s .3s; }
     .lt-bar.open .lt-search:focus-within { outline: 2px solid var(--link); outline-offset: 1px; }
     .lt-s-btn { position: absolute; left: 0; top: 0; width: calc(var(--lt) - 2px); height: calc(var(--lt) - 2px); display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: var(--text); cursor: pointer; }
+    .lt-s-btn:focus-visible { outline: none; }
+    .lt-bar:not(.open) .lt-search:has(.lt-s-btn:focus-visible) { outline: 3px solid var(--link); outline-offset: 2px; }
     .lt-s-btn svg.ico { display: block; width: var(--ic); height: var(--ic); pointer-events: none; }
     .lt-search input { position: absolute; left: calc(var(--lt) - 2px); top: 0; bottom: 0; width: calc(100% - var(--lt) - 12px); box-sizing: border-box; padding: 0; border: 0; outline: none; background: transparent; color: inherit; font: inherit; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .15s; }
     .lt-bar.open .lt-search input { opacity: 1; pointer-events: auto; transition-delay: .14s; }
@@ -749,6 +752,7 @@
       .col-right > .panel:last-child > .lt-bar { flex: none; }
       .col-right > .panel:last-child > .lessons, .col-right > .panel:last-child > .set-dock { margin-left: -12px; padding-left: 12px; }
       .col-right > .panel:last-child > .lessons, .col-right > .panel:last-child > .set-dock { scrollbar-width: none; }
+      .col-right > .panel:last-child > .set-dock { margin-top: -5px; padding-top: 5px; margin-right: -5px; padding-right: 5px; }
       .col-right > .panel:last-child > .lessons::-webkit-scrollbar, .col-right > .panel:last-child > .set-dock::-webkit-scrollbar { display: none; }
       .ls-arr { display: grid; flex: none; place-items: center; align-self: center; width: 40px; height: 18px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; visibility: hidden; transition: color .15s, background .15s; }
       .ls-arr.on { visibility: visible; }
@@ -806,12 +810,12 @@
     .dz-drag { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     .dz-ghost { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; opacity: .9; }
     .dz-ghost > * { margin: 0; }
-    .dz-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    .dz-pair { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
     @media (max-width: 700px) { .dz-pair { grid-template-columns: minmax(0, 1fr); } }
     .dz .dz-add { display: flex; align-items: center; justify-content: center; width: 100%; height: 324px; padding: 0; border: 0; border-radius: 18px; background: var(--input-bg); cursor: pointer; }
     .dz .dz-add::before { content: ''; width: 36px; height: 36px; border: 2px solid var(--mark); border-radius: 50%; background: linear-gradient(var(--link) 0 0) center / 14px 2px no-repeat, linear-gradient(var(--link) 0 0) center / 2px 14px no-repeat; }
-    .dz .dz-add-big { height: 60px; }
-    .dz .dz-add-big::before { width: 40px; height: 40px; background-size: 20px 2px, 2px 20px; }
+    .dz .dz-add-big { position: absolute; left: calc(50% - 44px); top: calc(50% - 44px); width: 88px; height: 88px; border-radius: 50%; background: var(--card-bg); }
+    .dz .dz-add-big::before { width: 56px; height: 56px; background-size: 26px 2px, 2px 26px; }
     .dz .dz-x { display: grid; place-items: center; flex: none; width: 28px; height: 28px; margin: -4px -6px -4px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
     .dz .dz-x:hover { background: color-mix(in srgb, var(--mark) 16%, transparent); }
     .dz-win { padding: 2px; border-radius: 18px; background: var(--card-border); }
@@ -897,9 +901,9 @@
   </svg>
 
   <header class="topbar">
-    <a class="brand" href="home.html" title="World English Learning Project!">
+    <div class="brand" title="World English Learning Project!">
       <b>WELP<span>!</span></b>
-    </a>
+    </div>
     <div class="tools">
       <button class="icon-btn" id="data-btn" type="button" aria-haspopup="menu" aria-expanded="false">
         <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -1361,12 +1365,14 @@
       };
       if (restoring || !panel.animate || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { apply(); return; }
       flipping = true;
+      const layout = panel.closest('.layout');
+      layout.style.overflow = 'clip';
       const sg = docked ? 1 : -1;
       const out = panel.animate([{ transform: 'perspective(900px) rotateY(0deg)' }, { transform: `perspective(900px) rotateY(${90 * sg}deg)` }], { duration: 160, easing: 'ease-in' });
       out.onfinish = () => {
         apply();
         const back = panel.animate([{ transform: `perspective(900px) rotateY(${-90 * sg}deg)` }, { transform: 'perspective(900px) rotateY(0deg)' }], { duration: 160, easing: 'ease-out' });
-        back.onfinish = () => { flipping = false; if (shownDock !== docked) { apply(); } };
+        back.onfinish = () => { flipping = false; layout.style.overflow = ''; if (shownDock !== docked) { apply(); } };
       };
     }
     function pages() {
