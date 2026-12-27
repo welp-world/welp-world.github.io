@@ -405,12 +405,36 @@
     };
     me.paint();
     repeat.classList.add('dz-repeat');
+    const setGap = value => {
+      const gap = Math.min(15, Math.max(1, value));
+      if (gap === cfg.gap) return;
+      cfg.gap = gap; save(); slots.forEach(p => { if (p) p.paint(); });
+    };
     repeat.addEventListener('wheel', e => {
       if (!cfg.repeat || !e.deltaY) return;
       e.preventDefault();
-      cfg.gap = Math.min(15, Math.max(1, (cfg.gap || 1) + (e.deltaY < 0 ? 1 : -1)));
-      save(); slots.forEach(p => { if (p) p.paint(); });
+      setGap((cfg.gap || 1) + (e.deltaY < 0 ? 1 : -1));
     }, { passive: false });
+    let slid = false;
+    repeat.addEventListener('click', e => { if (slid) e.stopImmediatePropagation(); slid = false; }, true);
+    repeat.addEventListener('pointerdown', e => {
+      slid = false;
+      if (!cfg.repeat || e.button > 0) return;
+      const from = cfg.gap || 1;
+      const follow = ev => {
+        const steps = Math.trunc((e.clientY - ev.clientY) / 10);
+        if (steps) slid = true;
+        if (slid) setGap(from + steps);
+      };
+      const end = () => {
+        window.removeEventListener('pointermove', follow);
+        window.removeEventListener('pointerup', end);
+        window.removeEventListener('pointercancel', end);
+      };
+      window.addEventListener('pointermove', follow);
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
+    });
 
     const hint = () => {
       const target = words(text), typed = words(input.value);
