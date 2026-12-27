@@ -422,7 +422,7 @@
       if (!cfg.repeat || e.button > 0) return;
       const from = cfg.gap || 1;
       const follow = ev => {
-        const steps = Math.trunc((e.clientY - ev.clientY) / 10);
+        const steps = Math.trunc((ev.clientX - e.clientX) / 10);
         if (steps) slid = true;
         if (slid) setGap(from + steps);
       };
