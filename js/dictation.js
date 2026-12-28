@@ -5,6 +5,8 @@
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     reset: '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 3.5V8h4.5"/>',
     check: '<path d="M4 12.5l5 5L20 6.5"/>',
+    eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
     hint: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.500-2.2 1.500-3.500A6 6 0 0 0 6 8c0 1 .2 2.2 1.500 3.500.7.7 1.3 1.500 1.500 2.500M9 18h6M10 22h4"/>',
     repeat: '<path d="M4.2 9.5A8.3 8.3 0 0 1 18.5 6.2M19.8 14.5A8.3 8.3 0 0 1 5.5 17.8M19 2.5v4h-4M5 21.5v-4h4"/>'
   };
@@ -332,7 +334,7 @@
         solved = true;
         view.append(text + ' ');
         view.insertAdjacentHTML('beforeend', '<svg class="ico dz-thumb"><use href="#i-thumb"/></svg>');
-        note.textContent = tr(lesson.id, index);
+        note.textContent = opt.hide ? '' : tr(lesson.id, index);
         return;
       }
       target.forEach((w, i) => {
@@ -347,7 +349,7 @@
     };
 
     const key = slot ? keyOf(slot) : 'main', sets = cfg.set || (cfg.set = {}), was = sets[key] || {};
-    const opt = sets[key] = { repeat: Math.min(3, Number(was.repeat) || 0), gap: Math.min(15, Math.max(1, Number(was.gap) || 1)) };
+    const opt = sets[key] = { repeat: Math.min(3, Number(was.repeat) || 0), gap: Math.min(15, Math.max(1, Number(was.gap) || 1)), hide: was.hide === true };
     const a = new Audio(), me = slots[slot] = { a, frame: 0 };
     a.preload = 'metadata';
     if (src) a.src = src;
@@ -450,7 +452,14 @@
     };
     const reset = () => { clear(); input.value = ''; done = 0; halt(); a.pause(); a.currentTime = 0; draw(); if (!touch) input.focus(); };
     const lead = el('div', 'dz-lead'), keys = el('div', 'dz-btns'), tail = el('div', 'dz-btns');
-    keys.append(btn('dz-btn', icon('reset'), reset), prev);
+    const eye = btn('dz-btn', icon(opt.hide ? 'eyeOff' : 'eye'), () => {
+      opt.hide = !opt.hide; save();
+      eye.innerHTML = icon(opt.hide ? 'eyeOff' : 'eye');
+      eye.setAttribute('aria-pressed', String(opt.hide));
+      if (solved) note.textContent = opt.hide ? '' : tr(lesson.id, index);
+    });
+    eye.setAttribute('aria-pressed', String(opt.hide));
+    keys.append(eye, btn('dz-btn', icon('reset'), reset), prev);
     lead.append(el('div', 'dz-count', lesson.empty ? '0 / 0' : `${index + 1} / ${count}${lesson.level ? ' · ' + lesson.level : ''}`), keys);
     tail.append(next, repeat, btn('dz-btn', icon('hint'), hint), btn('dz-btn', icon('check'), check));
     const row = el('div', 'dz-row'); row.append(lead, playBtn, tail);

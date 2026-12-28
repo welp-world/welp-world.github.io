@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="google" content="notranslate">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta http-equiv="content-language" content="en">
   <title>WELP! - Home</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -199,6 +199,8 @@
     body {
       margin: 0;
       min-height: 100vh;
+      box-sizing: border-box;
+      padding-bottom: env(safe-area-inset-bottom);
       display: flex;
       flex-direction: column;
       font-family: 'Poppins', 'Montserrat', 'Inter', 'Segoe UI', Arial, sans-serif;
@@ -629,6 +631,7 @@
     .lesson-wrap.flat .lesson { display: none; }
     .lesson-wrap.flat .subs { display: flex; }
     .sub[hidden] { display: none; }
+    .lessons.training .bgart { display: none; }
     .dock-on .lt-bar { display: none; }
     .dock-on .lessons { display: none; }
     .dock-on .set-dock { display: block; }
@@ -1201,7 +1204,16 @@
     try { const h = JSON.parse(localStorage.getItem('welp-last')); if (h && Number.isInteger(h.i) && Number.isInteger(h.k)) hl = h; } catch (e) {}
     function setHl(i, k) { hl = { i, k }; store('welp-last', JSON.stringify(hl)); }
     function saveView(v) { store('welp-view', JSON.stringify(v)); }
-    let curTile = null;
+    let curTile = null, training = false;
+    const TRAINERS = ['0:1'];
+    function setTraining(on) {
+      if (training === on) return;
+      training = on;
+      store('welp-train', on ? '1' : '');
+      if (on) { typeFilter = null; document.querySelectorAll('#lt-filter button').forEach(x => x.classList.remove('on')); }
+      ltIn.value = ''; applyLessonFilter(); ltOpen(false);
+    }
+    function startTraining() { setTraining(true); openPage(0, 1); }
     function showContent(title, lessonIndex, tileId) {
       welpSound.stop(); welpSound.idle(false); window.welpDictation?.stop();
       const ui = lessonIndex;
@@ -1277,7 +1289,7 @@
           const body = (kind ? kind + '\n\n' : '') + txt + '\n\n---\n' + tech;
           sent = true;
           const mail = document.createElement('a');
-          mail.href = 'mailto:welp-global@tuta.io?subject=' + encodeURIComponent('WELP! bug report' + (kind ? ': ' + kind : '')) + '&body=' + encodeURIComponent(body);
+          mail.href = 'mailto:welp-global@tutamail.com?subject=' + encodeURIComponent('WELP! bug report' + (kind ? ': ' + kind : '')) + '&body=' + encodeURIComponent(body);
           if (!document.body.classList.contains('tablet-mode') && !(window.matchMedia && matchMedia('(pointer: coarse)').matches)) { mail.target = '_blank'; mail.rel = 'noopener'; }
           mail.click();
         });
@@ -1310,6 +1322,7 @@
     }
     function goBack() { showMenu(); }
     function showMenu() {
+      setTraining(false);
       welpSound.stop(); welpSound.idle(true); window.welpDictation?.stop();
       store('welp-view', '');
       curLesson = -1; curSection = -1;
@@ -1329,8 +1342,8 @@
       }
       const gi = inContent ? guideAt() : -1;
       if (gi >= 0) renderGuide();
-      document.getElementById('nv-rail').hidden = !page && gi < 0;
-      document.getElementById('nv-top').hidden = !page && gi < 0;
+      document.getElementById('nv-rail').hidden = training || (!page && gi < 0);
+      document.getElementById('nv-top').hidden = training || (!page && gi < 0);
       if (gi >= 0) {
         document.getElementById('nv-prev').disabled = gi === 0;
         document.getElementById('nv-next').disabled = gi === GUIDE.length - 1;
@@ -1389,6 +1402,7 @@
       if (k >= 0) { showContent(secTitle(l, i, k), i); showSection(l, k); } else showContent(l.title, i);
     }
     function goSection(d) {
+      if (training) return;
       if (guideAt() >= 0) { openGuide(guideAt() + d); return; }
       let ps = activeSet !== null ? userSets[activeSet].items : pages();
       let idx = ps.findIndex(p => p[0] === curLesson && p[1] === curSection);
@@ -1469,7 +1483,7 @@
       b.type = 'button';
       if (t.empty) { b.innerHTML = '<span class="art"></span><span class="cap">&nbsp;</span>'; tilesEl.appendChild(b); return; }
       b.innerHTML = `<span class="art"><svg class="ico" aria-hidden="true"><use href="#i-${t.icon}"/></svg></span><span class="cap">${tileTitle(t) || '&nbsp;'}</span>`;
-      if (tileTitle(t)) b.addEventListener('click', () => { if (dragMoved) { dragMoved = false; return; } showContent(tileHead(t), -1, t.id); });
+      if (tileTitle(t)) b.addEventListener('click', () => { if (dragMoved) { dragMoved = false; return; } if (t.id === 'trainers') startTraining(); else showContent(tileHead(t), -1, t.id); });
       tilesEl.appendChild(b);
     });
 
@@ -1675,16 +1689,17 @@
         const titleMatch = q === '' || norm(L.title).includes(q);
         let any = false;
         el.querySelectorAll('.sub').forEach(sb => {
-          const show = (!typeFilter || sb.dataset.t === typeFilter) && (titleMatch || norm(sb.textContent).includes(q));
+          const show = (!training || TRAINERS.includes(el.dataset.i + ':' + sb.dataset.k)) && (!typeFilter || sb.dataset.t === typeFilter) && (titleMatch || norm(sb.textContent).includes(q));
           sb.hidden = !show;
           if (show) any = true;
         });
-        const flat = any && (!!typeFilter || !titleMatch);
+        const flat = any && (training || !!typeFilter || !titleMatch);
         if (flat) anyFlat = true;
         el.classList.toggle('flat', flat);
-        el.hidden = typeFilter ? !any : !(titleMatch || any);
+        el.hidden = training || typeFilter ? !any : !(titleMatch || any);
       });
       lessonsEl.classList.toggle('filtering', anyFlat);
+      lessonsEl.classList.toggle('training', training);
     }
     document.getElementById('lt-filter').addEventListener('click', e => {
       const b = e.target.closest('button');
@@ -1694,9 +1709,9 @@
       applyLessonFilter();
     });
     const ltBar = document.getElementById('lt-bar'), ltIn = document.getElementById('lesson-search'), ltBtn = document.getElementById('lt-s-btn');
-    function ltOpen(on) { ltBar.classList.toggle('open', on); ltIn.tabIndex = on ? 0 : -1; if (on) ltIn.focus({ preventScroll: true }); else ltIn.blur(); }
+    function ltOpen(on) { ltBar.classList.toggle('open', on || training); ltIn.tabIndex = on || training ? 0 : -1; if (on) ltIn.focus({ preventScroll: true }); else ltIn.blur(); }
     ltBtn.addEventListener('mousedown', e => e.preventDefault());
-    ltBtn.addEventListener('click', () => { if (!ltBar.classList.contains('open')) ltOpen(true); else { ltIn.value = ''; applyLessonFilter(); ltOpen(false); } });
+    ltBtn.addEventListener('click', () => { if (!ltBar.classList.contains('open') || (training && document.activeElement !== ltIn)) ltOpen(true); else { ltIn.value = ''; applyLessonFilter(); ltOpen(false); } });
     let ltFresh = false;
     ltIn.addEventListener('pointerdown', () => { ltFresh = document.activeElement !== ltIn; });
     ltIn.addEventListener('focus', () => ltIn.select());
@@ -1720,12 +1735,13 @@
         if (!l || !l.sections || !l.sections[v.k]) { endRestore(); return; }
         restoring = true; showContent(secTitle(l, v.i, v.k), v.i); restoring = false;
         showSection(l, v.k, endRestore);
-      } else {
+      } else if (v.d === 'trainers') { startTraining(); endRestore(); } else {
         const tl = TILES.find(x => x.id === v.d) || GUIDE.find(x => x.id === v.d);
         if (!tl) { endRestore(); return; }
         restoring = true; showContent(tileHead(tl), v.i, v.d); restoring = false; endRestore();
       }
     }
+    try { if (localStorage.getItem('welp-train')) setTraining(true); } catch (e) {}
     restoreView(false);
     restoreView(true);
 

@@ -1,4 +1,4 @@
-const VERSION = 'welp-2026-12-27-1700';
+const VERSION = 'welp-2026-12-28-1035';
 const CORE = [
   './',
   'index.html',
