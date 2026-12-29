@@ -1,10 +1,11 @@
 (function () {
   const ICONS = {
-    play: '<path class="f" d="M8 5l12 7-12 7z"/>', pause: '<path class="f" d="M7 5h4v14H7zM13 5h4v14h-4z"/>',
+    play: '<path class="f" d="M8 5l12 7-12 7z"/>', pause: '<path class="f" d="M6.5 5h3v14h-3zM14.5 5h3v14h-3z"/>',
     prev: '<path d="M6 5v14"/><path class="f" d="M19 5v14l-10-7z"/>', next: '<path d="M18 5v14"/><path class="f" d="M5 5v14l10-7z"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     reset: '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 3.5V8h4.5"/>',
     check: '<path d="M4 12.5l5 5L20 6.5"/>',
+    star: '<path d="M12 5v14M5.94 8.5l12.12 7M18.06 8.5l-12.12 7"/>',
     eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
     eyeOff: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
     hint: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.500-2.2 1.500-3.500A6 6 0 0 0 6 8c0 1 .2 2.2 1.500 3.500.7.7 1.3 1.500 1.500 2.500M9 18h6M10 22h4"/>',
@@ -26,8 +27,13 @@
   const FOLDERS = [['dictWords', 'Words'], ['dictNumbers', 'Numbers'], ['dictPhrases', 'Phrases'], ['dictDialogues', 'Dialogues'], ['dictTexts', 'Mini-Texts'], ['dictRiddles', 'Riddles'], ['dictSpelling', 'Spelling Traps'], ['dictIrregular', 'Irregular Verbs'], ['dictPhrasal', 'Phrasal Verbs'], ['dictIdioms', 'Idioms and Slang']];
   const s = (k, en) => ((window.WELP_STRINGS && window.WELP_STRINGS.home) || {})[k] || en;
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  const icon = (n, off) => `<svg viewBox="0 0 24 24" class="dz-i">${ICONS[n]}${off ? '<path d="M4 3l16 18"/>' : ''}</svg>`;
-  const clock = t => { const n = Math.floor(t) || 0, p = v => String(v).padStart(2, '0'); return `${Math.floor(n / 3600)}:${p(Math.floor(n / 60) % 60)}:${p(n % 60)}`; };
+  let cuts = 0;
+  const icon = (n, off) => {
+    if (!off) return `<svg viewBox="0 0 24 24" class="dz-i">${ICONS[n]}</svg>`;
+    const id = `dz-cut${++cuts}`, slash = 'M4 3l16 18';
+    return `<svg viewBox="0 0 24 24" class="dz-i"><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff" stroke="none"/><path d="${slash}" stroke="#000" stroke-width="5"/></mask><g mask="url(#${id})">${ICONS[n]}</g><path d="${slash}"/></svg>`;
+  };
+  const clock = t => { const n = Math.floor(t) || 0, p = v => String(v).padStart(2, '0'); return `${p(Math.floor(n / 60))}:${p(n % 60)}`; };
   const btn = (cls, html, fn) => { const b = el('button', cls); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', fn); return b; };
   const tr = (id, i) => (lang !== 'en' && window.WELP_DICT_TR && window.WELP_DICT_TR[id] && window.WELP_DICT_TR[id][i]) || '';
   const norm = w => w.toLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}']/gu, '');
@@ -323,7 +329,7 @@
     edit.append(input, view); box.append(head, edit, note); win.appendChild(box);
 
     let solved = false;
-    const clear = () => { view.textContent = ''; note.textContent = ''; solved = false; win.classList.remove('dz-checked'); };
+    const clear = () => { view.textContent = ''; note.textContent = ''; solved = false; win.classList.remove('dz-checked', 'dz-typing'); };
     const check = () => {
       clear();
       const target = words(text), typed = words(input.value);
@@ -349,26 +355,58 @@
     };
 
     const key = slot ? keyOf(slot) : 'main', sets = cfg.set || (cfg.set = {}), was = sets[key] || {};
-    const opt = sets[key] = { repeat: Math.min(3, Number(was.repeat) || 0), gap: Math.min(15, Math.max(1, Number(was.gap) || 1)), hide: was.hide === true };
+    const opt = sets[key] = { repeat: Math.min(3, Number(was.repeat) || 0), gap: Math.min(15, Math.max(1, Number(was.gap) || 1)), hide: was.hide === true, stars: was.stars === true };
     const a = new Audio(), me = slots[slot] = { a, frame: 0 };
     a.preload = 'metadata';
     if (src) a.src = src;
 
+    let heard = false;
+    const veil = () => {
+      if (win.classList.contains('dz-checked')) return;
+      const on = opt.stars && heard;
+      win.classList.toggle('dz-typing', on);
+      view.textContent = '';
+      if (!on) return;
+      const typed = words(input.value), left = input.value.slice(0, input.selectionStart), inside = /\S$/.test(left) && norm(left.split(/\s+/).pop());
+      const at = words(left).length - (inside ? 1 : 0), letter = /[\p{L}\p{N}'’‘]/u;
+      const spot = inside ? [...left.split(/\s+/).pop()].filter(c => letter.test(c)).length : 0;
+      let w = 0, mark = null;
+      text.split(/(\s+)/).forEach(part => {
+        if (!norm(part)) { view.append(part); return; }
+        const own = [...(typed[w] || '')].filter(c => letter.test(c)), chars = [...part];
+        const end = chars.reduce((last, c, i) => (letter.test(c) ? i : last), -1);
+        let n = 0;
+        chars.forEach((c, i) => {
+          if (!letter.test(c)) { view.append(c); return; }
+          const got = own[n], cell = el('span', got ? '' : 's', got || (/['’‘]/.test(c) ? c : '*'));
+          if (w === at && n <= spot) mark = cell;
+          view.append(cell);
+          n++;
+          if (i === end && own.length > n) view.append(own.slice(n).join(''));
+        });
+        w++;
+      });
+      if (typed.length > w) view.append(' ' + typed.slice(w).join(' '));
+      if (mark) {
+        const m = mark.getBoundingClientRect(), b = edit.getBoundingClientRect();
+        if (m.bottom > b.bottom) edit.scrollTop += m.bottom - b.bottom + 8;
+        else if (m.top < b.top) edit.scrollTop -= b.top - m.top + 8;
+      }
+    };
     const count = lesson.parts.length, last = index === count - 1;
     const jump = (to, n) => swap(win, slot, to, n).querySelector('.dz-play').click();
     win.addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; }, true);
-    win.addEventListener('mousedown', e => { if (document.activeElement === input && e.target.closest('button')) e.preventDefault(); });
+    win.addEventListener('mousedown', e => { if (win.contains(document.activeElement) && !e.target.closest('textarea, input')) e.preventDefault(); });
     win.addEventListener('click', e => { if (!touch && !e.target.closest('.dz-x')) input.focus({ preventScroll: true }); });
     win.dzDrop = to => swap(win, slot, to, 0);
 
     const bar = el('div', 'dz-bar'), line = el('div', 'dz-line'), seek = el('input', 'dz-seek');
-    const now = el('span', '', clock(0)), total = el('span', '', clock(0));
+    const number = el('div', 'dz-count', lesson.empty ? '0 / 0' : `${index + 1} / ${count}${lesson.level ? ' · ' + lesson.level : ''}`), total = el('span', '', clock(0));
     seek.type = 'range'; seek.min = 0; seek.max = 1; seek.step = 'any'; seek.value = 0;
-    line.append(now, seek, total);
+    line.append(number, seek, total);
 
     const draw = () => {
       const t = a.currentTime, len = a.duration || 0;
-      now.textContent = clock(a.ended ? Math.ceil(len) : t);
       seek.value = len ? t / len : 0;
       seek.style.setProperty('--p', 100 * seek.value + '%');
     };
@@ -390,6 +428,7 @@
     a.onpause = () => { playBtn.innerHTML = icon('play'); draw(); };
     a.ontimeupdate = draw;
     a.onended = () => {
+      heard = true; veil();
       if (done >= opt.repeat) { done = 0; return; }
       done++;
       playBtn.innerHTML = icon('pause');
@@ -449,8 +488,9 @@
       clear();
       input.value = target.slice(0, n + 1).join(' ') + (n + 1 < target.length ? ' ' : '');
       if (!touch) input.focus();
+      veil();
     };
-    const reset = () => { clear(); input.value = ''; done = 0; halt(); a.pause(); a.currentTime = 0; draw(); if (!touch) input.focus(); };
+    const reset = () => { clear(); input.value = ''; heard = false; veil(); done = 0; halt(); a.pause(); a.currentTime = 0; draw(); if (!touch) input.focus(); };
     const lead = el('div', 'dz-lead'), keys = el('div', 'dz-btns'), tail = el('div', 'dz-btns');
     const eye = btn('dz-btn', icon(opt.hide ? 'eyeOff' : 'eye'), () => {
       opt.hide = !opt.hide; save();
@@ -459,8 +499,13 @@
       if (solved) note.textContent = opt.hide ? '' : tr(lesson.id, index);
     });
     eye.setAttribute('aria-pressed', String(opt.hide));
-    keys.append(eye, btn('dz-btn', icon('reset'), reset), prev);
-    lead.append(el('div', 'dz-count', lesson.empty ? '0 / 0' : `${index + 1} / ${count}${lesson.level ? ' · ' + lesson.level : ''}`), keys);
+    const star = btn('dz-btn dz-star', icon('star'), () => {
+      opt.stars = !opt.stars; save(); veil();
+      star.setAttribute('aria-pressed', String(opt.stars));
+    });
+    star.setAttribute('aria-pressed', String(opt.stars));
+    keys.append(star, eye, btn('dz-btn', icon('reset'), reset), prev);
+    lead.append(keys);
     tail.append(next, repeat, btn('dz-btn', icon('hint'), hint), btn('dz-btn', icon('check'), check));
     const row = el('div', 'dz-row'); row.append(lead, playBtn, tail);
     bar.append(line, row);
@@ -468,8 +513,8 @@
     bar.addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
     box.appendChild(bar);
 
-    input.addEventListener('input', clear);
-    input.addEventListener('pointerdown', () => { if (!solved) clear(); });
+    input.addEventListener('input', () => { clear(); veil(); });
+    input.addEventListener('pointerdown', () => { if (!solved) { clear(); veil(); } });
     input.addEventListener('keydown', e => {
       if (e.key !== 'Enter' || lesson.empty) return;
       e.preventDefault();
