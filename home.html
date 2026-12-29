@@ -1282,7 +1282,7 @@
           showMenu();
         };
         document.addEventListener('visibilitychange', watch);
-        kindBox.addEventListener('click', () => kindBox.classList.toggle('need', !kind));
+        kindBox.addEventListener('click', () => kindBox.classList.remove('need'));
         send.addEventListener('click', () => {
           const txt = ta.value.trim();
           if (!kind) { kindBox.classList.add('need'); kindBox.querySelector('button').focus(); return; }
@@ -1291,7 +1291,7 @@
           const body = (kind ? kind + '\n\n' : '') + txt + '\n\n---\n' + tech;
           sent = true;
           const mail = document.createElement('a');
-          mail.href = 'mailto:welp-global@tutamail.com?subject=' + encodeURIComponent('WELP! bug report' + (kind ? ': ' + kind : '')) + '&body=' + encodeURIComponent(body);
+          mail.href = 'mailto:welp.github@gmail.com?subject=' + encodeURIComponent('WELP! bug report' + (kind ? ': ' + kind : '')) + '&body=' + encodeURIComponent(body);
           if (!document.body.classList.contains('tablet-mode') && !(window.matchMedia && matchMedia('(pointer: coarse)').matches)) { mail.target = '_blank'; mail.rel = 'noopener'; }
           mail.click();
         });
