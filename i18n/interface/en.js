@@ -59,6 +59,8 @@ window.WELP_STRINGS = {
     "dictIdioms": "Idioms and Slang",
     "dictTexts": "Mini-Texts",
     "dictRiddles": "Riddles",
+    "dictResume": "Continue",
+    "dictRestart": "Start over",
     "tileDictation": "Dictation",
     "tileDictionary": "Dictionary",
     "tilePronunciation": "Pronunciation",

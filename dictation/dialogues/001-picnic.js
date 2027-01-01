@@ -1,0 +1,22 @@
+(window.WELP_DICT_TEXT = window.WELP_DICT_TEXT || {})['dialogues/001-picnic'] = [
+  'Good morning, Roger. Are you busy today?',
+  "Good morning, Jessica. No, I'm free all day.",
+  "Great! It's warm and sunny. Let's have a picnic.",
+  "That's a good idea. Where do you want to go?",
+  'To the park near the river.',
+  'I like that park. What can we eat?',
+  'We can make cheese sandwiches.',
+  'Do we have any bread?',
+  "Yes, we have bread. But we don't have any cheese.",
+  'No problem. I can go to the shop and buy some.',
+  'Thank you. Can you buy some apples, too?',
+  'Sure. How many apples do you need?',
+  'Four apples are enough.',
+  'What about drinks?',
+  "I'll make some lemonade at home.",
+  'Perfect. I love your lemonade!',
+  "I know. Don't forget your wallet. It's on the table.",
+  "Thanks. I'll be back in twenty minutes.",
+  "Good. I'll start the lemonade now.",
+  'Great. See you soon!'
+];

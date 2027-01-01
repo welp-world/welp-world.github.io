@@ -4,6 +4,7 @@
     prev: '<path d="M6 5v14"/><path class="f" d="M19 5v14l-10-7z"/>', next: '<path d="M18 5v14"/><path class="f" d="M5 5v14l10-7z"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     reset: '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 3.5V8h4.5"/>',
+    restart: '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 3.5V8h4.5"/><circle class="f" cx="12" cy="12" r="2"/>',
     check: '<path d="M4 12.5l5 5L20 6.5"/>',
     star: '<path d="M12 5v14M5.94 8.5l12.12 7M18.06 8.5l-12.12 7"/>',
     eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
@@ -15,7 +16,7 @@
   try {
     const v = JSON.parse(localStorage.getItem('welp-dict'));
     if (v && Array.isArray(v.pos)) cfg.pos = v.pos;
-    if (v) { cfg.more = v.more; cfg.flip = v.flip === true; if (Array.isArray(v.rows)) cfg.rows = v.rows; cfg.set = v.set; if (typeof v.open === 'string') cfg.open = v.open; }
+    if (v) { cfg.more = v.more; cfg.flip = v.flip === true; if (Array.isArray(v.rows)) cfg.rows = v.rows; cfg.set = v.set; cfg.draft = v.draft; cfg.level = v.level; cfg.prog = v.prog; if (typeof v.open === 'string') cfg.open = v.open; }
   } catch (e) {}
   const save = () => { try { localStorage.setItem('welp-dict', JSON.stringify(cfg)); } catch (e) {} };
   let root = null, lang = 'en', touch = false;
@@ -23,7 +24,7 @@
   const GRIP = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="1.7"/><circle cx="15" cy="5" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="19" r="1.7"/><circle cx="15" cy="19" r="1.7"/></svg>';
 
   const side = document.createElement('div'); side.className = 'dz-side';
-  let level = '';
+  let level = typeof cfg.level === 'string' ? cfg.level : '';
   const FOLDERS = [['dictWords', 'Words'], ['dictNumbers', 'Numbers'], ['dictPhrases', 'Phrases'], ['dictDialogues', 'Dialogues'], ['dictTexts', 'Mini-Texts'], ['dictRiddles', 'Riddles'], ['dictSpelling', 'Spelling Traps'], ['dictIrregular', 'Irregular Verbs'], ['dictPhrasal', 'Phrasal Verbs'], ['dictIdioms', 'Idioms and Slang']];
   const s = (k, en) => ((window.WELP_STRINGS && window.WELP_STRINGS.home) || {})[k] || en;
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -52,6 +53,30 @@
     return hit;
   }
 
+  function align(target, typed) {
+    const cost = (w, o) => {
+      const x = norm(w), y = norm(o);
+      return x === y ? 0 : 1 + 2 * (1 - matched(x, y).size / Math.max(x.length, y.length));
+    };
+    const m = Array.from({ length: target.length + 1 }, () => new Array(typed.length + 1).fill(0));
+    for (let i = target.length; i >= 0; i--) for (let j = typed.length; j >= 0; j--) {
+      if (j === typed.length) continue;
+      if (i === target.length) { m[i][j] = 3.5 + m[i][j + 1]; continue; }
+      m[i][j] = Math.min(cost(target[i], typed[j]) + m[i + 1][j + 1], 1 + m[i + 1][j], 3.5 + m[i][j + 1]);
+    }
+    const ops = [];
+    for (let i = 0, j = 0; i < target.length || j < typed.length;) {
+      if (j === typed.length) ops.push({ w: target[i++], rest: true });
+      else if (i === target.length) ops.push({ own: typed[j++] });
+      else if (m[i][j] === cost(target[i], typed[j]) + m[i + 1][j + 1]) ops.push({ w: target[i++], own: typed[j++] });
+      else if (m[i][j] === 1 + m[i + 1][j]) ops.push({ w: target[i++] });
+      else ops.push({ own: typed[j++] });
+    }
+    return ops;
+  }
+
+  const right = x => x.w !== undefined && x.own !== undefined && norm(x.w) === norm(x.own);
+
   function drop(n) {
     const p = slots[n];
     if (!p) return;
@@ -67,6 +92,33 @@
     const x = document.createElement('script'); x.src = src; x.onload = done; x.onerror = done; document.head.appendChild(x);
   }
 
+  let offered = null;
+  const from = lesson => {
+    const solved = (cfg.prog || {})[lesson.id] || [];
+    return Math.max(0, lesson.parts.findIndex((x, i) => !solved.includes(i)));
+  };
+
+  function same(win, lesson) {
+    if (win.lessonId !== lesson.id) return false;
+    offered = null;
+    win.classList.remove('blink'); void win.offsetWidth; win.classList.add('blink');
+    return true;
+  }
+
+  function ready(lesson, done) {
+    if (!lesson || lesson.parts) return done();
+    const id = lesson.id;
+    const finish = () => {
+      const text = (window.WELP_DICT_TEXT || {})[id];
+      if (text) lesson.parts = text.map((t, i) => [t, `audio/dictations/${id}/${String(i + 1).padStart(2, '0')}.mp3`]);
+      done();
+    };
+    load(`dictation/${id}.js`, () => {
+      if (lang === 'uk') load(`i18n/dictation/uk/${id}.js`, finish);
+      else finish();
+    });
+  }
+
   function open(body) {
     stop(); lang = 'en';
     try { const v = JSON.parse(localStorage.getItem('welp-lang')); if (v && /^[a-z]{2}$/.test(v.code)) lang = v.code; } catch (e) {}
@@ -74,8 +126,7 @@
     root = el('div', 'dz'); body.appendChild(root);
     const box = root;
     const go = () => { if (box === root && box.isConnected) resume(); };
-    const texts = () => { if (lang === 'uk' && !window.WELP_DICT_TR) load('i18n/dictation/' + lang + '.js', go); else go(); };
-    if (window.WELP_DICT) texts(); else load('dictation/data.js', texts);
+    if (window.WELP_DICT) go(); else load('dictation/data.js', go);
   }
 
   function list(current) {
@@ -83,7 +134,7 @@
     side.textContent = '';
     const bar = el('div', 'dz-levels');
     ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].forEach(l => {
-      const b = btn('dz-level', l, () => { level = level === l ? '' : l; list(current); });
+      const b = btn('dz-level', l, () => { level = level === l ? '' : l; cfg.level = level; save(); list(current); });
       b.setAttribute('aria-pressed', String(level === l)); bar.appendChild(b);
     });
     side.appendChild(bar);
@@ -92,16 +143,13 @@
       const head = btn('dz-lesson', '', () => { cfg.open = open === key ? '' : key; save(); list(current); });
       head.textContent = `${n + 1}. ${s(key, name)}`;
       head.setAttribute('aria-expanded', String(open === key));
-      if (key !== 'dictWords') {
-        draggable(head, 'dir-' + key);
-      }
       side.appendChild(head);
       if (open !== key) return;
       window.WELP_DICT.filter(x => x.folder === key).forEach((x, k) => {
         if (level && x.level && x.level !== level) return;
-        const b = btn('dz-item', '', () => swap(root.firstChild, 0, x, 0));
+        const b = btn('dz-item', '', () => ready(x, () => { if (x.parts && !same(root.firstChild, x)) { offered = x.id; swap(root.firstChild, 0, x, from(x)); } }));
         draggable(b, x.id);
-        b.appendChild(el('span', '', `${n + 1}.${k + 1} ${x.title}`));
+        b.appendChild(el('span', '', `${num(k)} ${x.title}`));
         if (x.level) b.appendChild(el('span', 'dz-lv', x.level));
         if (x === current) b.setAttribute('aria-current', 'true');
         side.appendChild(b);
@@ -112,8 +160,15 @@
 
   function resume() {
     const [id, index] = cfg.pos || [];
-    const lesson = find(id) || blank();
-    player(lesson, lesson.parts[index] ? index : 0);
+    const box = root, saved = [id, ...['l', 'r', 'big'].map(k => Array.isArray(more()[k]) && more()[k][0])];
+    let left = saved.length;
+    const show = () => {
+      if (--left || box !== root || !box.isConnected) return;
+      const lesson = find(id);
+      if (lesson && lesson.parts) player(lesson, lesson.parts[index] ? index : 0);
+      else player(blank(), 0);
+    };
+    saved.forEach(x => ready(x ? find(x) : null, show));
   }
 
   function player(lesson, index) {
@@ -126,14 +181,11 @@
     if (typing) root.querySelector('textarea').focus();
   }
 
+  const num = i => String(i + 1).padStart(3, '0');
+
   const blank = () => ({ id: '', empty: true, folder: '', parts: [['', '']] });
 
-  const find = id => {
-    if (!id) return blank();
-    const dir = FOLDERS.find(x => 'dir-' + x[0] === id);
-    if (!dir) return window.WELP_DICT.find(x => x.id === id);
-    return { id, title: s(dir[0], dir[1]), folder: dir[0], whole: true, parts: [['and', 'audio/words/and.mp3']] };
-  };
+  const find = id => (id ? window.WELP_DICT.find(x => x.id === id) : blank());
 
   const more = () => cfg.more || (cfg.more = {});
 
@@ -142,7 +194,7 @@
   const saved = key => {
     const [id, index] = Array.isArray(more()[key]) ? more()[key] : ['', 0];
     const lesson = find(id);
-    return lesson && lesson.parts[index] ? [lesson, index] : [blank(), 0];
+    return lesson && lesson.parts && lesson.parts[index] ? [lesson, index] : [blank(), 0];
   };
 
   function swap(win, slot, lesson, index) {
@@ -163,7 +215,24 @@
     node.addEventListener('pointerdown', e => {
       moved = false;
       if (e.button > 0) return;
-      let ghost = null;
+      let ghost = null, warn = null;
+      const under = ev => {
+        const hit = document.elementFromPoint(ev.clientX, ev.clientY);
+        return hit && hit.closest('.dz-win, .dz-add');
+      };
+      const busy = box => {
+        const half = box && box.dataset.half, to = find(id);
+        if (!half || !to || short(to)) return null;
+        const other = half === 'l' ? 'r' : 'l';
+        return more()[other] ? root.querySelector(`[data-half="${other}"] .dz-x`) : null;
+      };
+      const signal = x => {
+        if (x === warn) return;
+        if (warn) warn.classList.remove('full');
+        warn = x;
+        if (x) x.classList.add('full');
+        ghost.classList.toggle('hot', !!x);
+      };
       const follow = ev => {
         if (!ghost) {
           if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 8) return;
@@ -175,6 +244,7 @@
           document.body.classList.add('dnd');
         }
         ghost.style.transform = `translate(${ev.clientX - ghost.offsetWidth / 2}px, ${ev.clientY - ghost.offsetHeight / 2}px)`;
+        signal(busy(under(ev)));
       };
       const end = ev => {
         window.removeEventListener('pointermove', follow);
@@ -183,9 +253,10 @@
         if (!ghost) return;
         ghost.remove();
         document.body.classList.remove('dnd');
-        const hit = ev.type === 'pointerup' && document.elementFromPoint(ev.clientX, ev.clientY);
-        const box = hit && hit.closest('.dz-win, .dz-add'), to = find(id);
-        if (box && box.dzDrop && to) box.dzDrop(to);
+        const box = ev.type === 'pointerup' && under(ev), to = find(id), no = busy(box);
+        if (warn && !no) warn.classList.remove('full');
+        if (no) { no.classList.add('full'); setTimeout(() => no.classList.remove('full'), 2800); return; }
+        if (box && box.dzDrop && to) ready(to, () => { if (box.isConnected && to.parts) { offered = to.id; box.dzDrop(to); } });
       };
       window.addEventListener('pointermove', follow);
       window.addEventListener('pointerup', end);
@@ -271,6 +342,20 @@
     window.addEventListener('pointercancel', end);
   }
 
+  const short = lesson => lesson.folder === 'dictWords' || lesson.folder === 'dictIrregular' || lesson.folder === 'dictRiddles';
+
+  function widen(key, to) {
+    const m = more();
+    if (short(to) || key === 'big' || m[key === 'l' ? 'r' : 'l']) return false;
+    drop(1); drop(2);
+    if (cfg.set) delete cfg.set[key];
+    if (cfg.draft) delete cfg.draft[key];
+    m.l = m.r = false; m.big = [to.id, from(to)]; save();
+    root.querySelector('.dz-zone').replaceWith(zone());
+    arrange();
+    return true;
+  }
+
   function adder(key, cls) {
     const fill = value => {
       more()[key] = value; save();
@@ -281,7 +366,7 @@
     };
     const b = btn('dz-add' + cls, '', () => fill(true));
     if (key !== 'big') tag(b, 'half', key);
-    b.dzDrop = to => fill([to.id, 0]);
+    b.dzDrop = to => { if (!widen(key, to)) fill([to.id, from(to)]); };
     return b;
   }
 
@@ -300,7 +385,7 @@
   function close(slot, win) {
     drop(slot);
     const m = more(), key = keyOf(slot);
-    m[key] = false; if (cfg.set) delete cfg.set[key]; save();
+    m[key] = false; if (cfg.set) delete cfg.set[key]; if (cfg.draft) delete cfg.draft[key]; save();
     if (m.l || m.r) win.replaceWith(adder(key, ''));
     else win.closest('.dz-zone').replaceWith(zone());
     arrange();
@@ -318,49 +403,131 @@
     input.setAttribute('autocomplete', 'off'); input.setAttribute('autocorrect', 'off'); input.setAttribute('autocapitalize', 'off'); input.setAttribute('enterkeyhint', 'done'); input.spellcheck = false;
     const view = el('div', 'dz-view'); view.setAttribute('aria-live', 'polite');
     const note = el('div', 'dz-tr');
-    const folder = FOLDERS.findIndex(x => x[0] === lesson.folder);
     const place = window.WELP_DICT.filter(x => x.folder === lesson.folder).indexOf(lesson);
     const head = el('div', 'dz-head');
     const grip = el('span', 'dz-grip');
     grip.innerHTML = GRIP;
     head.addEventListener('pointerdown', e => { if (!e.target.closest('.dz-x')) carry(e, win); });
-    head.append(grip, el('span', 'dz-name', lesson.empty ? '' : lesson.whole ? `${folder + 1}. ${lesson.title}` : `${folder + 1}.${place + 1} ${lesson.title}`));
+    head.append(grip, el('span', 'dz-name', lesson.empty ? '' : `${num(place)} ${lesson.title}`));
     if (slot) head.append(btn('dz-x', icon('close'), () => close(slot, win)));
-    edit.append(input, view); box.append(head, edit, note); win.appendChild(box);
+    edit.append(input, view); box.append(head, edit); win.appendChild(box);
 
-    let solved = false;
-    const clear = () => { view.textContent = ''; note.textContent = ''; solved = false; win.classList.remove('dz-checked', 'dz-typing'); };
-    const check = () => {
-      clear();
-      const target = words(text), typed = words(input.value);
-      let n = 0;
-      while (n < target.length && typed[n] !== undefined && norm(typed[n]) === norm(target[n])) n++;
-      win.classList.add('dz-checked');
-      if (n === target.length && typed.length === target.length) {
-        solved = true;
-        view.append(text + ' ');
-        view.insertAdjacentHTML('beforeend', '<svg class="ico dz-thumb"><use href="#i-thumb"/></svg>');
-        note.textContent = opt.hide ? '' : tr(lesson.id, index);
+    let solved = false, misses = 0, failed = null, fixing = false, marks = [];
+    const given = new Map();
+    const show = (word, at) => {
+      const g = given.get(at);
+      if (!g || g.word !== word) { view.append(word); return; }
+      let box = null;
+      [...word].forEach((c, k) => {
+        if (!g.got.has(k)) { box = null; view.append(c); return; }
+        if (!box) { box = el('span', 'dz-got'); view.append(box); }
+        box.textContent += c;
+      });
+    };
+    const pick = spot => {
+      let a = spot.a, b = spot.b;
+      if (spot.slot) {
+        const v = input.value, pre = a && !/\s/.test(v[a - 1]) ? ' ' : '', post = a < v.length && !/\s/.test(v[a]) ? ' ' : '';
+        input.value = v.slice(0, a) + pre + post + v.slice(a);
+        a += pre.length; b = a;
+        keep();
+      }
+      input.setSelectionRange(a, b);
+      marks.forEach(x => x.node.classList.remove('dz-now'));
+      spot.node.classList.add('dz-now');
+    };
+    const clear = () => { view.textContent = ''; note.textContent = ''; solved = false; win.classList.remove('dz-checked', 'dz-typing', 'dz-missed'); };
+    const check = (silent, stay) => {
+      const typed = words(input.value);
+      if (!typed.length) {
+        if (silent) { fixing = false; clear(); veil(); }
         return;
       }
-      target.forEach((w, i) => {
+      clear();
+      const ops = align(words(text), typed);
+      win.classList.add('dz-checked');
+      if (ops.every(right)) {
+        fixing = false;
+        solved = true;
+        const prog = cfg.prog || (cfg.prog = {}), lines = prog[lesson.id] || (prog[lesson.id] = []);
+        if (lesson.id && !lines.includes(index)) { lines.push(index); save(); }
+        ops.forEach((x, i) => { if (i) view.append(' '); show(x.w, i); });
+        view.append(' ');
+        view.insertAdjacentHTML('beforeend', '<svg class="ico dz-thumb"><use href="#i-thumb"/></svg>');
+        note.textContent = opt.hide ? '' : tr(lesson.id, index);
+        view.append(note);
+        return;
+      }
+      const attempt = typed.map(norm).join(' ');
+      if (!silent && attempt !== failed) { misses++; failed = attempt; }
+      if (misses > 1) win.classList.add('dz-missed');
+      const wrong = ops.some(x => !x.rest && !right(x));
+      const letter = /[\p{L}\p{N}'’‘]/u;
+      const tokens = [...input.value.matchAll(/\S+/g)].filter(m => norm(m[0])), spots = [];
+      const bad = (a, b, cls, content, slot) => {
+        const node = el('u', cls, content);
+        spots.push({ node, a, b, slot });
+        return node;
+      };
+      let j = 0;
+      ops.forEach((x, i) => {
+        const token = x.own === undefined ? null : tokens[j++], here = token ? token.index : tokens[j]?.index ?? input.value.length;
         if (i) view.append(' ');
-        if (i < n) view.append(w);
-        else if (i === n) {
-          const hit = matched(typed[i] || '', w), mark = el('mark');
-          [...w].forEach((c, k) => mark.append(typed[i] && norm(c) && !hit.has(k) ? el('u', '', c) : c));
-          view.appendChild(mark);
-        } else view.append(w.replace(/[\p{L}\p{N}]/gu, '*'));
+        if (right(x)) { show(x.w, j - 1); return; }
+        const w = x.w || '', own = x.own || '', mark = el('mark');
+        const head = w.match(/^[^\p{L}\p{N}'’‘]*/u)[0], tail = w.slice(head.length).match(/[^\p{L}\p{N}'’‘]*$/u)[0];
+        const stars = w.slice(head.length, w.length - tail.length).replace(/[\p{L}\p{N}]/gu, '*');
+        if (x.w === undefined) mark.append(bad(here, here + own.length, '', own));
+        else if (!own) {
+          if (x.rest && (wrong || ops[i - 1]?.rest)) { view.append(w.replace(/[\p{L}\p{N}]/gu, '*')); return; }
+          mark.append(x.rest ? el('u', '', stars) : bad(here, here, '', stars, true));
+        } else {
+          let off = here;
+          const good = matched(w, own), chars = [...own].map((c, k) => { const at = off; off += c.length; return [c, good.has(k), at]; }).filter(c => letter.test(c[0]));
+          let run = null;
+          chars.forEach(([c, ok, at]) => {
+            if (ok) { run = null; mark.append(c); return; }
+            if (run) { run.node.textContent += c; run.spot.b = at + c.length; return; }
+            const node = bad(at, at + c.length, '', c);
+            run = { node, spot: spots[spots.length - 1] };
+            mark.append(node);
+          });
+          if (chars.every(c => c[1])) {
+            const hit = matched(own, w), gap = [...w].findIndex((c, k) => norm(c) && !hit.has(k));
+            const before = [...w].slice(0, gap).filter((c, k) => norm(c) && hit.has(k)).length;
+            const tail = chars[chars.length - 1], at = chars[before] ? chars[before][2] : tail[2] + tail[0].length;
+            mark.insertBefore(bad(at, at, 'dz-miss'), mark.childNodes[before] || null);
+          }
+        }
+        view.append(head, mark, tail);
       });
+      fixing = !touch && spots.length > 0;
+      marks = spots;
+      if (fixing) {
+        const c = silent ? input.selectionStart : 0, v = input.value;
+        const start = v.slice(0, Math.max(0, c - 1)).search(/\S*$/), end = c + v.slice(c).search(/\s|$/);
+        pick((silent && (spots.find(x => x.a >= start && x.a <= end) || spots.find(x => x.a >= c))) || spots[0]);
+      }
+      else if (!spots.length) {
+        if (!/\s$/.test(input.value)) input.value += ' ';
+        input.setSelectionRange(input.value.length, input.value.length);
+        keep();
+        if (silent && !stay) { clear(); veil(); }
+      }
     };
 
     const key = slot ? keyOf(slot) : 'main', sets = cfg.set || (cfg.set = {}), was = sets[key] || {};
-    const opt = sets[key] = { repeat: Math.min(3, Number(was.repeat) || 0), gap: Math.min(15, Math.max(1, Number(was.gap) || 1)), hide: was.hide === true, stars: was.stars === true };
+    const opt = sets[key] = { repeat: Math.min(3, Number(was.repeat) || 0), gap: Math.min(15, Math.max(1, Number(was.gap) || 1)), hide: was.hide === true, stars: was.stars !== false };
     const a = new Audio(), me = slots[slot] = { a, frame: 0 };
     a.preload = 'metadata';
     if (src) a.src = src;
 
-    let heard = false;
+    const drafts = cfg.draft || (cfg.draft = {}), draft = drafts[key];
+    const mine = Array.isArray(draft) && draft[0] === lesson.id && draft[1] === index;
+    let heard = mine && draft[3] === true;
+    if (mine) input.value = String(draft[2]);
+    else delete drafts[key];
+    const keep = () => { drafts[key] = [lesson.id, index, input.value, heard]; save(); };
     const veil = () => {
       if (win.classList.contains('dz-checked')) return;
       const on = opt.stars && heard;
@@ -370,23 +537,29 @@
       const typed = words(input.value), left = input.value.slice(0, input.selectionStart), inside = /\S$/.test(left) && norm(left.split(/\s+/).pop());
       const at = words(left).length - (inside ? 1 : 0), letter = /[\p{L}\p{N}'’‘]/u;
       const spot = inside ? [...left.split(/\s+/).pop()].filter(c => letter.test(c)).length : 0;
-      let w = 0, mark = null;
+      let w = 0, mark = null, after = false;
       text.split(/(\s+)/).forEach(part => {
-        if (!norm(part)) { view.append(part); return; }
+        if (!norm(part)) {
+          if (after && part) { mark = el('span', 'dz-cur'); view.append(mark); after = false; }
+          view.append(part);
+          return;
+        }
         const own = [...(typed[w] || '')].filter(c => letter.test(c)), chars = [...part];
         const end = chars.reduce((last, c, i) => (letter.test(c) ? i : last), -1);
         let n = 0;
         chars.forEach((c, i) => {
           if (!letter.test(c)) { view.append(c); return; }
           const got = own[n], cell = el('span', got ? '' : 's', got || (/['’‘]/.test(c) ? c : '*'));
-          if (w === at && n <= spot) mark = cell;
+          if (w === at && n === spot) { mark = el('span', 'dz-cur'); view.append(mark); }
           view.append(cell);
           n++;
           if (i === end && own.length > n) view.append(own.slice(n).join(''));
         });
+        if (w === at && spot >= n) after = true;
         w++;
       });
       if (typed.length > w) view.append(' ' + typed.slice(w).join(' '));
+      if (after) { mark = el('span', 'dz-cur'); view.append(mark); }
       if (mark) {
         const m = mark.getBoundingClientRect(), b = edit.getBoundingClientRect();
         if (m.bottom > b.bottom) edit.scrollTop += m.bottom - b.bottom + 8;
@@ -398,7 +571,9 @@
     win.addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; }, true);
     win.addEventListener('mousedown', e => { if (win.contains(document.activeElement) && !e.target.closest('textarea, input')) e.preventDefault(); });
     win.addEventListener('click', e => { if (!touch && !e.target.closest('.dz-x')) input.focus({ preventScroll: true }); });
-    win.dzDrop = to => swap(win, slot, to, 0);
+    win.dzDrop = to => { if (!same(win, to) && (!slot || !widen(keyOf(slot), to))) swap(win, slot, to, from(to)); };
+    win.lessonId = lesson.id;
+    head.addEventListener('animationend', () => win.classList.remove('blink'));
 
     const bar = el('div', 'dz-bar'), line = el('div', 'dz-line'), seek = el('input', 'dz-seek');
     const number = el('div', 'dz-count', lesson.empty ? '0 / 0' : `${index + 1} / ${count}${lesson.level ? ' · ' + lesson.level : ''}`), total = el('span', '', clock(0));
@@ -428,7 +603,7 @@
     a.onpause = () => { playBtn.innerHTML = icon('play'); draw(); };
     a.ontimeupdate = draw;
     a.onended = () => {
-      heard = true; veil();
+      heard = true; keep(); veil();
       if (done >= opt.repeat) { done = 0; return; }
       done++;
       playBtn.innerHTML = icon('pause');
@@ -482,15 +657,26 @@
     });
 
     const hint = () => {
-      const target = words(text), typed = words(input.value);
-      let n = 0;
-      while (n < target.length && typed[n] !== undefined && norm(typed[n]) === norm(target[n])) n++;
+      const ops = align(words(text), words(input.value));
+      const at = ops.findIndex(x => !right(x));
+      if (at >= 0) {
+        const x = ops[at];
+        if (x.w === undefined) ops.splice(at, 1);
+        else {
+          const known = matched(x.own || '', x.w), got = new Set([...x.w].map((c, k) => k).filter(k => norm([...x.w][k]) && !known.has(k)));
+          x.own = x.w;
+          given.set(ops.slice(0, at).filter(o => o.own !== undefined).length, { word: x.w, got });
+        }
+      }
+      fixing = false;
       clear();
-      input.value = target.slice(0, n + 1).join(' ') + (n + 1 < target.length ? ' ' : '');
+      const out = ops.filter(x => x.own !== undefined);
+      input.value = out.map(x => (right(x) ? x.w : x.own)).join(' ') + (out.length && ops.some(x => x.own === undefined) ? ' ' : '');
       if (!touch) input.focus();
-      veil();
+      input.setSelectionRange(input.value.length, input.value.length);
+      keep(); misses = 1; check(true, true);
     };
-    const reset = () => { clear(); input.value = ''; heard = false; veil(); done = 0; halt(); a.pause(); a.currentTime = 0; draw(); if (!touch) input.focus(); };
+    const reset = () => { fixing = false; given.clear(); clear(); input.value = ''; heard = false; misses = 0; failed = null; keep(); veil(); done = 0; halt(); a.pause(); a.currentTime = 0; draw(); if (!touch) input.focus(); };
     const lead = el('div', 'dz-lead'), keys = el('div', 'dz-btns'), tail = el('div', 'dz-btns');
     const eye = btn('dz-btn', icon(opt.hide ? 'eyeOff' : 'eye'), () => {
       opt.hide = !opt.hide; save();
@@ -506,23 +692,61 @@
     star.setAttribute('aria-pressed', String(opt.stars));
     keys.append(star, eye, btn('dz-btn', icon('reset'), reset), prev);
     lead.append(keys);
-    tail.append(next, repeat, btn('dz-btn', icon('hint'), hint), btn('dz-btn', icon('check'), check));
+    tail.append(next, repeat, btn('dz-btn dz-hint', icon('hint'), hint), btn('dz-btn', icon('check'), () => check()));
     const row = el('div', 'dz-row'); row.append(lead, playBtn, tail);
     bar.append(line, row);
     if (lesson.empty) bar.querySelectorAll('button, input').forEach(n => { n.disabled = true; });
     bar.addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
     box.appendChild(bar);
 
-    input.addEventListener('input', () => { clear(); veil(); });
-    input.addEventListener('pointerdown', () => { if (!solved) { clear(); veil(); } });
+    input.addEventListener('input', () => {
+      keep();
+      if (fixing) check(true);
+      else { clear(); veil(); }
+    });
+    input.addEventListener('pointerdown', e => {
+      if (solved) return;
+      if (fixing && e.pointerType === 'mouse') {
+        e.preventDefault();
+        input.focus({ preventScroll: true });
+        const far = x => {
+          const r = x.node.getBoundingClientRect();
+          return Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), 3 * Math.max(r.top - e.clientY, 0, e.clientY - r.bottom));
+        };
+        pick(marks.reduce((best, x) => (far(x) < far(best) ? x : best)));
+        return;
+      }
+      fixing = false; clear(); veil();
+    });
+    ['keyup', 'click'].forEach(type => input.addEventListener(type, () => { if (win.classList.contains('dz-typing')) veil(); }));
     input.addEventListener('keydown', e => {
       if (e.key !== 'Enter' || lesson.empty) return;
       e.preventDefault();
       if (!solved) { check(); return; }
       if (!next.disabled) { jump(lesson, index + 1); return; }
       const all = window.WELP_DICT;
-      jump(all[(all.indexOf(lesson) + 1) % all.length], 0);
+      const after = all[(all.indexOf(lesson) + 1) % all.length];
+      ready(after, () => { if (win.isConnected && after.parts) jump(after, 0); });
     });
+    veil();
+    if (offered === lesson.id) {
+      offered = null;
+      if (index > 0 && !input.value) {
+        const ask = el('div', 'dz-ask'), hinted = input.placeholder;
+        const settle = () => { ask.remove(); input.placeholder = hinted; };
+        const go = btn('dz-go', '', () => { settle(); if (!touch) input.focus(); });
+        const again = btn('dz-again', '', () => swap(win, slot, lesson, 0));
+        go.textContent = `${s('dictResume', 'Continue')} ${index + 1} / ${count}`;
+        again.innerHTML = icon('restart');
+        again.append(s('dictRestart', 'Start over'));
+        ask.append(again, go);
+        input.placeholder = '';
+        edit.appendChild(ask);
+        input.addEventListener('input', settle);
+        a.addEventListener('play', settle);
+        bar.querySelectorAll('.dz-btns .dz-btn').forEach(n => n.addEventListener('click', settle));
+      }
+    }
     return win;
   }
 

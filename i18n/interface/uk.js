@@ -59,6 +59,8 @@ window.WELP_STRINGS = {
     "dictIdioms": "Ідіоми та сленг",
     "dictTexts": "Міні-тексти",
     "dictRiddles": "Загадки",
+    "dictResume": "Продовжити",
+    "dictRestart": "Спочатку",
     "tileDictation": "Диктант",
     "tileDictionary": "Словник",
     "tilePronunciation": "Вимова",
