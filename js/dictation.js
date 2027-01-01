@@ -16,7 +16,7 @@
   try {
     const v = JSON.parse(localStorage.getItem('welp-dict'));
     if (v && Array.isArray(v.pos)) cfg.pos = v.pos;
-    if (v) { cfg.more = v.more; cfg.flip = v.flip === true; if (Array.isArray(v.rows)) cfg.rows = v.rows; cfg.set = v.set; cfg.draft = v.draft; cfg.level = v.level; cfg.prog = v.prog; if (typeof v.open === 'string') cfg.open = v.open; }
+    if (v) { cfg.more = v.more; cfg.flip = v.flip === true; if (Array.isArray(v.rows)) cfg.rows = v.rows; cfg.set = v.set; cfg.draft = v.draft; cfg.level = v.level; cfg.prog = v.prog; cfg.err = v.err; cfg.done = v.done; cfg.redo = v.redo; if (typeof v.open === 'string') cfg.open = v.open; }
   } catch (e) {}
   const save = () => { try { localStorage.setItem('welp-dict', JSON.stringify(cfg)); } catch (e) {} };
   let root = null, lang = 'en', touch = false;
@@ -99,7 +99,7 @@
   };
 
   function same(win, lesson) {
-    if (win.lessonId !== lesson.id) return false;
+    if (win.lessonId !== lesson.id || (cfg.done || {})[lesson.id]) return false;
     offered = null;
     win.classList.remove('blink'); void win.offsetWidth; win.classList.add('blink');
     return true;
@@ -129,6 +129,8 @@
     if (window.WELP_DICT) go(); else load('dictation/data.js', go);
   }
 
+  const relist = () => list(window.WELP_DICT.find(x => x.id === (cfg.pos || [])[0]) || blank());
+
   function list(current) {
     const dock = side.parentElement, top = dock ? dock.scrollTop : 0;
     side.textContent = '';
@@ -150,7 +152,14 @@
         const b = btn('dz-item', '', () => ready(x, () => { if (x.parts && !same(root.firstChild, x)) { offered = x.id; swap(root.firstChild, 0, x, from(x)); } }));
         draggable(b, x.id);
         b.appendChild(el('span', '', `${num(k)} ${x.title}`));
-        if (x.level) b.appendChild(el('span', 'dz-lv', x.level));
+        const end = el('span', 'dz-end');
+        if ((cfg.done || {})[x.id]) {
+          const bad = Object.keys((cfg.err || {})[x.id] || {}).length;
+          if (bad) end.appendChild(el('span', 'dz-bad', String(bad)));
+          else end.insertAdjacentHTML('beforeend', '<svg class="ico dz-thumb"><use href="#i-thumb"/></svg>');
+        }
+        if (x.level) end.appendChild(el('span', 'dz-lv', x.level));
+        b.appendChild(end);
         if (x === current) b.setAttribute('aria-current', 'true');
         side.appendChild(b);
       });
@@ -439,10 +448,30 @@
       else spot.node.append(el('span', 'dz-cur'));
     };
     const advance = () => {
-      if (!next.disabled) { jump(lesson, index + 1); return; }
-      const all = window.WELP_DICT;
-      const after = all[(all.indexOf(lesson) + 1) % all.length];
-      ready(after, () => { if (win.isConnected && after.parts) jump(after, 0); });
+      const left = redo(), to = left.find(i => i > index) ?? left[0];
+      if (over || next.disabled) { finish(); return; }
+      jump(lesson, to !== undefined && to !== index ? to : index + 1);
+    };
+    const finish = () => {
+      if (edit.querySelector('.dz-ask')) return;
+      const kept = input.value, hinted = input.placeholder, bad = Object.keys((cfg.err || {})[lesson.id] || {}).length;
+      const ask = el('div', 'dz-ask');
+      const close = () => {
+        if (!ask.isConnected) return;
+        ask.remove(); input.readOnly = false; input.placeholder = hinted; input.value = kept;
+        check(true, true);
+      };
+      const again = btn('dz-again', '', restart);
+      again.innerHTML = icon('restart');
+      again.append(s('dictRestart', 'Start over'));
+      ask.append(again);
+      if (bad) ask.append(btn('dz-fix', `${s('dictFix', 'Fix mistakes')} ${bad} / ${count}`, repair));
+      if ((cfg.done || {})[lesson.id]) ask.append(btn('dz-go', `${s('dictFinish', 'Completed')} ${count} / ${count}`, close));
+      else ask.append(btn('dz-go', `${s('dictResume', 'Continue')} ${from(lesson) + 1} / ${count}`, () => jump(lesson, from(lesson))));
+      clear(); input.value = ''; input.placeholder = ''; input.readOnly = true;
+      edit.scrollTop = 0;
+      edit.appendChild(ask);
+      bar.querySelectorAll('.dz-btns .dz-btn').forEach(n => n.addEventListener('click', close, true));
     };
     let peek = null;
     const translate = () => {
@@ -462,10 +491,48 @@
       mine.addEventListener('keydown', e => {
         if (e.key !== 'Enter' || e.repeat) return;
         e.preventDefault();
-        if (!peek()) advance();
+        if (!mine.value.trim() || !peek()) advance();
       });
       note.append(mine, answer);
       if (!touch) { mine.focus({ preventScroll: true }); edit.scrollTop = edit.scrollHeight; }
+    };
+    const faults = el('span', 'dz-errs');
+    const tally = () => {
+      const n = Object.values((cfg.err || {})[lesson.id] || {}).reduce((sum, x) => sum + x.length, 0);
+      faults.textContent = n ? `${s('dictErrors', 'Mistakes')}: ${n}` : '';
+    };
+    const redo = () => (cfg.redo || {})[lesson.id] || [], tried = new Set();
+    let over = false;
+    const fail = found => {
+      if (!lesson.id || !found.length) return;
+      found.forEach(x => tried.add(x));
+      const err = cfg.err || (cfg.err = {}), lines = err[lesson.id] || (err[lesson.id] = {}), all = new Set(lines[index]), had = all.size;
+      found.forEach(x => all.add(x));
+      if (all.size === had) return;
+      lines[index] = [...all];
+      save(); tally(); relist();
+    };
+    const fixed = () => {
+      const lines = (cfg.err || {})[lesson.id] || {}, left = redo().filter(i => i !== index);
+      if (tried.size) lines[index] = [...tried];
+      else delete lines[index];
+      if (left.length) cfg.redo[lesson.id] = left;
+      else { delete cfg.redo[lesson.id]; over = true; }
+      save(); tally(); relist();
+    };
+    const replay = to => {
+      delete drafts[key]; save();
+      swap(win, slot, lesson, to);
+      relist();
+    };
+    const restart = () => {
+      [cfg.prog, cfg.err, cfg.done, cfg.redo].forEach(x => { if (x) delete x[lesson.id]; });
+      replay(0);
+    };
+    const repair = () => {
+      const lines = Object.keys(cfg.err[lesson.id]).map(Number).sort((x, y) => x - y);
+      (cfg.redo || (cfg.redo = {}))[lesson.id] = lines;
+      replay(lines[0]);
     };
     const clear = () => { view.textContent = ''; note.textContent = ''; solved = false; win.classList.remove('dz-checked', 'dz-typing', 'dz-missed'); };
     const check = (silent, stay) => {
@@ -481,13 +548,26 @@
         fixing = false;
         solved = true;
         const prog = cfg.prog || (cfg.prog = {}), lines = prog[lesson.id] || (prog[lesson.id] = []);
-        if (lesson.id && !lines.includes(index)) { lines.push(index); save(); }
+        const fresh = !lines.includes(index);
+        if (fresh) lines.push(index);
+        const ended = lines.length >= count && !(cfg.done || {})[lesson.id];
+        if (ended) (cfg.done || (cfg.done = {}))[lesson.id] = true;
+        if (lesson.id && (fresh || ended)) { save(); relist(); }
+        if (redo().includes(index)) fixed();
         ops.forEach((x, i) => { if (i) view.append(' '); show(x.w, i); });
         view.append(' ');
         view.insertAdjacentHTML('beforeend', '<svg class="ico dz-thumb"><use href="#i-thumb"/></svg>');
         view.append(note);
         translate();
         return;
+      }
+      if (!silent) {
+        let n = 0;
+        fail(ops.flatMap(x => {
+          if (x.w === undefined) return [-1 - n];
+          const at = n++;
+          return right(x) || x.rest ? [] : [at];
+        }));
       }
       const attempt = typed.map(norm).join(' ');
       if (!silent && attempt !== failed) { misses++; failed = attempt; }
@@ -549,9 +629,12 @@
     const drafts = cfg.draft || (cfg.draft = {}), draft = drafts[key];
     const mine = Array.isArray(draft) && draft[0] === lesson.id && draft[1] === index;
     let heard = mine && draft[3] === true;
-    if (mine) input.value = String(draft[2]);
+    if (mine) {
+      input.value = String(draft[2]);
+      (Array.isArray(draft[4]) ? draft[4] : []).forEach(([at, word, got]) => given.set(at, { word, got: new Set(got) }));
+    }
     else delete drafts[key];
-    const keep = () => { drafts[key] = [lesson.id, index, input.value, heard]; save(); };
+    const keep = () => { drafts[key] = [lesson.id, index, input.value, heard, [...given].map(([at, g]) => [at, g.word, [...g.got]])]; save(); };
     const veil = () => {
       if (win.classList.contains('dz-checked')) return;
       const on = opt.stars && heard;
@@ -561,29 +644,36 @@
       const typed = words(input.value), left = input.value.slice(0, input.selectionStart), inside = /\S$/.test(left) && norm(left.split(/\s+/).pop());
       const at = words(left).length - (inside ? 1 : 0), letter = /[\p{L}\p{N}'’‘]/u;
       const spot = inside ? [...left.split(/\s+/).pop()].filter(c => letter.test(c)).length : 0;
-      let w = 0, mark = null, after = false;
+      const marked = inside ? left.split(/\s+/).pop().match(/[^\p{L}\p{N}'’‘]*$/u)[0] : '';
+      let w = 0, mark = null;
       text.split(/(\s+)/).forEach(part => {
         if (!norm(part)) {
-          if (after && part) { mark = el('span', 'dz-cur'); view.append(mark); after = false; }
           view.append(part);
           return;
         }
         const own = [...(typed[w] || '')].filter(c => letter.test(c)), chars = [...part];
         const end = chars.reduce((last, c, i) => (letter.test(c) ? i : last), -1);
-        let n = 0;
+        let n = 0, skip = 0;
+        if (w === at) while (skip < marked.length && chars[end + 1 + skip] === marked[skip]) skip++;
         chars.forEach((c, i) => {
-          if (!letter.test(c)) { view.append(c); return; }
+          if (!letter.test(c)) {
+            view.append(c);
+            if (skip && i === end + skip) { mark = el('span', 'dz-cur'); view.append(mark); }
+            return;
+          }
           const got = own[n], cell = el('span', got ? '' : 's', got || (/['’‘]/.test(c) ? c : '*'));
           if (w === at && n === spot) { mark = el('span', 'dz-cur'); view.append(mark); }
           view.append(cell);
           n++;
-          if (i === end && own.length > n) view.append(own.slice(n).join(''));
+          if (i !== end) return;
+          const cut = w === at && !skip && spot >= n ? spot - n : -1, extra = own.slice(n);
+          if (cut < 0) { if (extra.length) view.append(extra.join('')); return; }
+          mark = el('span', 'dz-cur');
+          view.append(extra.slice(0, cut).join(''), mark, extra.slice(cut).join(''));
         });
-        if (w === at && spot >= n) after = true;
         w++;
       });
       if (typed.length > w) view.append(' ' + typed.slice(w).join(' '));
-      if (after) { mark = el('span', 'dz-cur'); view.append(mark); }
       if (mark) {
         const m = mark.getBoundingClientRect(), b = edit.getBoundingClientRect();
         if (m.bottom > b.bottom) edit.scrollTop += m.bottom - b.bottom + 8;
@@ -602,6 +692,10 @@
     const bar = el('div', 'dz-bar'), line = el('div', 'dz-line'), seek = el('input', 'dz-seek');
     const number = el('div', 'dz-count', lesson.empty ? '0 / 0' : `${index + 1} / ${count}${lesson.level ? ' · ' + lesson.level : ''}`), total = el('span', '', clock(0));
     seek.type = 'range'; seek.min = 0; seek.max = 1; seek.step = 'any'; seek.value = 0;
+    tally();
+    const corner = el('div', 'dz-tally');
+    corner.append(faults);
+    edit.after(corner);
     line.append(number, seek, total);
 
     const draw = () => {
@@ -684,7 +778,8 @@
       const ops = align(words(text), words(input.value));
       const at = ops.findIndex(x => !right(x));
       if (at >= 0) {
-        const x = ops[at];
+        const x = ops[at], place = ops.slice(0, at).filter(o => o.w !== undefined).length;
+        fail([x.w === undefined ? -1 - place : place]);
         if (x.w === undefined) ops.splice(at, 1);
         else {
           const known = matched(x.own || '', x.w), got = new Set([...x.w].map((c, k) => k).filter(k => norm([...x.w][k]) && !known.has(k)));
@@ -750,17 +845,22 @@
       advance();
     });
     veil();
+    if (input.value && (given.size || (((cfg.prog || {})[lesson.id] || []).includes(index) && align(words(text), words(input.value)).every(right)))) check(true, true);
     if (offered === lesson.id) {
       offered = null;
-      if (index > 0 && !input.value) {
+      const complete = (cfg.done || {})[lesson.id];
+      if ((index > 0 || complete) && !input.value) {
         const ask = el('div', 'dz-ask'), hinted = input.placeholder;
         const settle = () => { ask.remove(); input.placeholder = hinted; };
-        const go = btn('dz-go', '', () => { settle(); if (!touch) input.focus(); });
-        const again = btn('dz-again', '', () => swap(win, slot, lesson, 0));
-        go.textContent = `${s('dictResume', 'Continue')} ${index + 1} / ${count}`;
+        const bad = Object.keys((cfg.err || {})[lesson.id] || {}).length;
+        const go = btn('dz-go', '', () => { if (complete) { repair(); return; } settle(); if (!touch) input.focus(); });
+        const again = btn('dz-again', '', restart);
+        go.textContent = complete ? `${s('dictFix', 'Fix mistakes')} ${bad} / ${count}` : `${s('dictResume', 'Continue')} ${index + 1} / ${count}`;
         again.innerHTML = icon('restart');
         again.append(s('dictRestart', 'Start over'));
-        ask.append(again, go);
+        if (complete && !bad) ask.append(el('div', 'dz-clean', s('dictClean', 'Already completed without mistakes')));
+        ask.append(again);
+        if (!complete || bad) ask.append(go);
         input.placeholder = '';
         edit.appendChild(ask);
         input.addEventListener('input', settle);
