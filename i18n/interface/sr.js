@@ -61,6 +61,7 @@ window.WELP_STRINGS = {
     "dictRiddles": "",
     "dictResume": "",
     "dictRestart": "",
+    "dictTranslate": "",
     "tileDictation": "Диктат",
     "tileDictionary": "Речник",
     "tilePronunciation": "Изговор",

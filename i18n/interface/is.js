@@ -61,6 +61,7 @@ window.WELP_STRINGS = {
     "dictRiddles": "",
     "dictResume": "",
     "dictRestart": "",
+    "dictTranslate": "",
     "tileDictation": "Ritun eftir upplestri",
     "tileDictionary": "Orðabók",
     "tilePronunciation": "Framburður",

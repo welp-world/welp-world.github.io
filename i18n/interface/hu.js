@@ -61,6 +61,7 @@ window.WELP_STRINGS = {
     "dictRiddles": "",
     "dictResume": "",
     "dictRestart": "",
+    "dictTranslate": "",
     "tileDictation": "Tollbamondás",
     "tileDictionary": "Szótár",
     "tilePronunciation": "Kiejtés",

@@ -61,6 +61,7 @@ window.WELP_STRINGS = {
     "dictRiddles": "Загадки",
     "dictResume": "Продовжити",
     "dictRestart": "Спочатку",
+    "dictTranslate": "Перекласти…",
     "tileDictation": "Диктант",
     "tileDictionary": "Словник",
     "tilePronunciation": "Вимова",

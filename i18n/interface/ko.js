@@ -61,6 +61,7 @@ window.WELP_STRINGS = {
     "dictRiddles": "",
     "dictResume": "",
     "dictRestart": "",
+    "dictTranslate": "",
     "tileDictation": "받아쓰기",
     "tileDictionary": "사전",
     "tilePronunciation": "발음",
