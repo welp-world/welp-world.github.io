@@ -612,7 +612,6 @@
     }
     .lesson:hover { filter: brightness(1.06); }
     .lesson[aria-current="true"] { background: var(--mark); color: var(--on-mark); border-color: transparent; }
-    .lesson.soon { opacity: 0.5; cursor: default; font-weight: 400; }
     .lesson-wrap { display: flex; flex-direction: column; gap: 6px; }
     .subs { display: none; flex-direction: column; gap: 4px; }
     .sub[data-t="practice"] { margin-left: 18px; }
@@ -804,9 +803,11 @@
     .dz-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; margin-left: 26px; padding: 6px 10px; border: 1px solid var(--card-border); border-radius: 10px; background: var(--input-bg); color: var(--text); font: inherit; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
     .dz-item[aria-current="true"] { background: color-mix(in srgb, var(--accent1) 22%, var(--card-bg)); font-weight: 600; }
     .dz-lv { flex: none; font-size: 11px; font-weight: 600; color: var(--link); }
-    .dz-end { display: flex; flex: none; align-items: center; gap: 8px; }
-    .dz-end .dz-thumb { width: 16px; height: 16px; vertical-align: 0; }
-    .dz-bad { font-size: 12px; font-weight: 700; color: #ef4444; }
+    .dz-side .dz-item { position: relative; }
+    .dz-mark { position: absolute; left: -27px; top: 0; bottom: 0; display: grid; place-items: center; width: 24px; font-size: 13px; font-weight: 700; color: #ef4444; }
+    .dz-mark .dz-thumb { width: 18px; height: 18px; vertical-align: 0; }
+    .dz-side .dz-mistakes { border-color: transparent; background: #e5484d; color: #fff; font-weight: 700; }
+    .dz-side .dz-mistakes[aria-current="true"] { background: #e5484d; box-shadow: inset 0 0 0 2px #fff; }
     .dz { display: flex; flex-direction: column; gap: 12px; }
     .dz-zone { display: contents; }
     .dz-moving { position: relative; z-index: 5; }
@@ -850,11 +851,11 @@
     .dz-view u { white-space: nowrap; text-decoration: underline 2px #ef4444; text-underline-offset: 5px; text-decoration-skip-ink: none; }
     .dz-ask { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px; padding: 8px; pointer-events: none; }
     .dz-edit:has(.dz-ask) textarea { caret-color: transparent; }
+    .dz-veil textarea, .dz-veil .dz-view { visibility: hidden; }
     .dz .dz-ask button { pointer-events: auto; width: 240px; padding: 11px 8px; border: 0; border-radius: 999px; background: var(--tone); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
     .dz .dz-ask button:hover { filter: brightness(1.12); }
     .dz-clean { width: 100%; text-align: center; font-weight: 600; }
     .dz .dz-ask .dz-go { --tone: #16a34a; }
-    .dz .dz-ask .dz-fix { --tone: var(--link); color: var(--card-bg); }
     .dz .dz-ask .dz-again { --tone: #e5484d; }
     .dz .dz-ask .dz-again { display: flex; align-items: center; justify-content: center; gap: 7px; }
     .dz .dz-ask .dz-again svg { width: 22px; height: 22px; margin: -3px 0; }
@@ -879,9 +880,9 @@
     .dz-seek::-moz-range-thumb { box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%; border: 4px solid var(--card-bg); background: var(--mark); box-shadow: 0 0 0 1px var(--card-border); }
     .dz-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-top: 8px; }
     .dz-count { font-size: 13px; font-weight: 600; white-space: nowrap; }
-    .dz-tally { position: relative; height: 0; }
-    .dz-errs { position: absolute; right: 16px; bottom: 8px; pointer-events: none; font-size: 13px; font-weight: 600; white-space: nowrap; color: #ef4444; }
-    .dz-errs:empty { display: none; }
+    .dz-score { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 18px; width: 100%; font-size: 14px; font-weight: 600; }
+    .dz-errs { color: #ef4444; }
+    .dz-hints { color: #16a34a; }
     .dz-lead { display: flex; align-items: center; justify-content: flex-end; min-width: 0; }
     .dz-btns { display: flex; align-items: center; gap: 10px; }
     .dz .dz-btn, .dz .dz-play { display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: none; }
@@ -1197,11 +1198,7 @@
     const TILE_AUDIO = { licences: 'audio/tiles/licenses.mp3', privacy: 'audio/tiles/privacy-policy.mp3', terms: 'audio/tiles/terms-of-use.mp3', report: 'audio/tiles/bug-report.mp3', dictation: 'audio/tiles/dictation.mp3' };
     const SUB_ICON = { theory: 'theory', table: 'grid', practice: 'puzzle', pronunciation: 'mic' };
     const LESSONS = [
-      { id: 'l001', dir: '001', title: '', sections: [], types: ['theory', 'table', 'pronunciation'], en: ['Alphabet Basics', 'Alphabet Table', 'Letter Pronunciation', 'Match Uppercase and Lowercase', 'Sort the Letters', 'Fill in the Missing Letters', 'Listen and Choose'] },
-      { title: 'Lesson 2: Sounds' },
-      { title: 'Lesson 3', soon: true },
-      { title: 'Lesson 4', soon: true },
-      { title: 'Lesson 5', soon: true }
+      { id: 'l001', dir: '001', title: '', sections: [], types: ['theory', 'table', 'pronunciation'], en: ['Alphabet Basics', 'Alphabet Table', 'Letter Pronunciation', 'Match Uppercase and Lowercase', 'Sort the Letters', 'Fill in the Missing Letters', 'Listen and Choose'] }
     ];
 
     const viewMenu = document.getElementById('view-menu');
@@ -1425,15 +1422,14 @@
     function pages() {
       const r = [];
       LESSONS.forEach((l, i) => {
-        if (l.soon || !l.title) return;
-        if (l.sections && l.sections.length) l.sections.forEach((_, k) => r.push([i, k])); else r.push([i, -1]);
+        l.sections.forEach((_, k) => r.push([i, k]));
       });
       return r;
     }
     function openPage(i, k, keepSet) {
       if (!keepSet) { activeSet = null; store('welp-run', ''); }
       const l = LESSONS[i];
-      if (k >= 0) { showContent(secTitle(l, i, k), i); showSection(l, k); } else showContent(l.title, i);
+      showContent(secTitle(l, i, k), i); showSection(l, k);
     }
     function goSection(d) {
       if (training) return;
@@ -1618,13 +1614,12 @@
         wrap.className = 'lesson-wrap';
         wrap.dataset.i = i;
         const b = document.createElement('button');
-        b.className = 'lesson' + (l.soon ? ' soon' : '');
+        b.className = 'lesson';
         b.type = 'button';
         b.dataset.i = i;
         b.innerHTML = `<span>${l.title}</span>`;
         wrap.appendChild(b);
-        if (l.soon) b.disabled = true;
-        else if (l.sections && l.sections.length) {
+        if (l.sections.length) {
           if (openSet.has(i)) wrap.classList.add('open');
           b.addEventListener('click', () => {
             const open = !wrap.classList.contains('open');
@@ -1648,7 +1643,7 @@
             subs.appendChild(sb);
           });
           wrap.appendChild(subs);
-        } else b.addEventListener('click', () => openPage(i, -1));
+        }
         lessonsEl.appendChild(wrap);
       });
       const hi = curLesson >= 0 ? curLesson : hl.i, hk = curLesson >= 0 ? curSection : hl.k;

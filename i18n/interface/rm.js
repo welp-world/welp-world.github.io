@@ -63,7 +63,7 @@ window.WELP_STRINGS = {
     "dictRestart": "",
     "dictTranslate": "",
     "dictErrors": "",
-    "dictFix": "",
+    "dictMistakes": "",
     "dictClean": "",
     "dictFinish": "",
     "tileDictation": "Dictat",
